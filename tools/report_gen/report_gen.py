@@ -93,7 +93,13 @@ def _esc(text):
 
 def _run_tool(cmd, timeout=120):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        # text=True without an encoding decodes the child's output with the
+        # console code page, and a single non-ASCII byte from any analyzer
+        # raises UnicodeDecodeError inside subprocess's reader thread - which
+        # prints a traceback and loses the whole tool's output.  Pin utf-8.
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           encoding='utf-8', errors='replace',
+                           stdin=subprocess.DEVNULL)
         out = r.stdout or ''
         err = r.stderr or ''
         return out + (err if r.returncode != 0 else ''), r.returncode
@@ -389,14 +395,28 @@ def main():
         default_ext = '.txt'
     else:
         default_ext = '.html'
+    # The report goes next to the sample by default, which fails on a
+    # read-only location (C:\Windows\System32, a mounted evidence image).
+    # Fall back to the working directory instead of dying after doing all
+    # the analysis work.
     output = args.output or os.path.splitext(args.target)[0] + '_report' + default_ext
     report = generate_report(args.target, args)
 
     if args.text:
         report = html_to_text(report)
 
-    with open(output, 'w', encoding='utf-8') as f:
-        f.write(report)
+    try:
+        with open(output, 'w', encoding='utf-8') as f:
+            f.write(report)
+    except (PermissionError, OSError) as exc:
+        fallback = os.path.join(os.getcwd(),
+                                os.path.basename(os.path.splitext(args.target)[0])
+                                + '_report' + default_ext)
+        with open(fallback, 'w', encoding='utf-8') as f:
+            f.write(report)
+        print("  [!] %s: %s" % (os.path.basename(output), exc))
+        print("      wrote to %s instead" % fallback)
+        output = fallback
 
     print(f"  [+] report saved: {output}")
     if not args.text:

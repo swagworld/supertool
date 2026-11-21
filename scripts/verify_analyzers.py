@@ -64,6 +64,12 @@ NEEDS = {
 
 SLOW = {"string_decrypt", "report_gen", "auto_unpack", "hash_lookup"}
 
+# analyzers that take neither --json nor nothing: the argument they need is
+# known and cheap, so give it to them rather than skipping the tool.
+WANT_ARGS = {
+    "report_gen": ["--text"],     # it writes an HTML report otherwise
+}
+
 
 def default_target():
     for candidate in (os.path.join(TOOLS, "x64dbg", "bin", "x64", "UD_64.exe"),
@@ -152,7 +158,8 @@ def main():
             continue
 
         timeout = 240 if name in SLOW else 120
-        rc, out, err, secs = run([PYTHON, path, target, "--json"], timeout)
+        extra = list(WANT_ARGS.get(name, ["--json"]))
+        rc, out, err, secs = run([PYTHON, path, target] + extra, timeout)
         payload = None
         if out.strip().startswith("{"):
             try:

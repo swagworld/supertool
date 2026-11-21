@@ -65,6 +65,19 @@ REA replaced and wired in; the known defects patched in the tree.
 - `ext_hollows.py`, `ext_pesieve.py`: `\h` / `\d` escapes in the usage
   docstrings were invalid escapes and a future-Python error.
 
+**Found by running them, not reading them**
+- `report_gen` was still broken in two ways the patch file did not cover:
+  `subprocess.run(..., text=True)` with no encoding decoded child output with
+  the console code page, so one non-ASCII byte from any analyzer raised
+  `UnicodeDecodeError` in the reader thread and lost the whole tool's output;
+  and it wrote the report next to the sample, which dies on `PermissionError`
+  in `C:\Windows\System32` after all the analysis work was already done.
+  Now utf-8 with `errors="replace"`, and a fallback to the working directory.
+- `scripts/verify_analyzers.py`: runs all 32 first-party analyzers and
+  classifies why one cannot be run unattended (`args`, `live`, `query`,
+  `plugin`) instead of counting it as a pass. 12 produce valid JSON on a real
+  PE, 1 text report, 1 plugin compiles, 18 correctly scoped out, 0 failures.
+
 **Measured:** `RATING.md` §5 — 70/100 → **84/100 (B+)**.
 
 ## 1.0.0 — 2026-11-16
