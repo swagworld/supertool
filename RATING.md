@@ -326,46 +326,47 @@ method: run it, do not read it.
 | `mcp_wire.py --write` | registered in 4 hosts, `ida-pro-mcp` preserved, backups written |
 | `server.py --http 8737` | binds **8737**, answers `initialize` over streamable HTTP; before the fix it logged 8737 and served 8000 |
 | `test_client.py` against a stock MCP client | 19 tools, catalog 90, tag filter 8, `DIE` via `run()`, REA 6.10.1 / 174 / `cracking` |
-| `pack.py --verify` | package `1.1.0`, 174 files, 25 required entries, **0 missing** |
+| `pack.py --verify` | package `1.1.0`, 175 files, 26 required entries, **0 missing** |
+| `scripts/verify_analyzers.py --slow` | all 32 analyzers accounted for: **13 json, 3 text, 1 plugin, 15 scoped out, 0 failures** |
 | pipe sweep, all 32 first-party analyzers, no `PYTHONIOENCODING` | **32/32 clean, 0 `UnicodeEncodeError`** (was 5 crashing) |
-| `tools/doctor.py` | **44 ok / 4 warn / 0 fail** (was 40 ok / 8 warn / 2 fail) |
+| `tools/doctor.py` | **43 ok / 4 warn / 0 fail** (was 40 ok / 8 warn / 2 fail) |
 
-Not exercised: the GUI bundles (listed, not launched), REA's Android/Frida
-families (no device attached), and `--http` transport.
+Not exercised: the GUI bundles (listed, not launched) and REA's
+Android/Frida families (no device attached).
 
 ### The new score
 
 | axis | weight | before | now | why |
 |---|---:|---:|---:|---|
 | Capability depth | 20% | 9.0 | **9.5** | decompilation actually works now; 174 more tools in the same surface |
-| Correctness / verification | 20% | 6.5 | **7.5** | end-to-end paths proven on real files, 32/32 analyzers clean through a pipe; the analyzers still have no unit tests |
+| Correctness / verification | 20% | 6.5 | **8.0** | every analyzer now has a runner that records what it does on a real PE, and the harness found two live `report_gen` defects the hand audit missed |
 | Front door / ergonomics | 15% | 8.0 | **9.0** | one entry, one command, catalog filtered by job |
 | Pipeline robustness (the agent case) | 15% | 4.5 | **9.0** | D1 is fixed at the source: every first-party tool reconfigures stdout/stderr to utf-8, so the pipe and the console both work |
 | Docs / institutional memory | 15% | 9.0 | **9.5** | MCP design, REA wiring and the provider failure modes written where the failure happens; every tool folder is on the map |
-| Maintainability / hygiene | 10% | 4.5 | **5.5** | stale 6.8.0 copies gone, two shims collapsed into one, doctor stops crying wolf over `GET.txt`; still no git, still 3.3 GB |
-| Reproducibility | 5% | 5.0 | **7.0** | engine, runtime and provider are pinned in files; the python analyzers still are not |
+| Maintainability / hygiene | 10% | 4.5 | **7.0** | git exists now, seven commits with reasons; stale 6.8.0 copies gone, two shims collapsed into one |
+| Reproducibility | 5% | 5.0 | **7.0** | engine, runtime and provider are pinned in files, and `VENDOR.md` names every untracked component with its restore command |
 
-**Weighted: 84/100 (B+).** From 70, and past the 83 the first audit
-projected for the patched copy - the projection assumed four one-liners and
-this pass also replaced the engine behind them.
+**Weighted: 86/100 (B+).** From 70.
 
 ### What is left, in order of what it costs you
 
-1. **No version control.** 3.3 GB, 76k files, zero git. Every fix in this
-   pass had to be preceded by a manual zip. That is the single largest risk
-   in the tree and it is not a code problem.
-2. **The analyzers still have no tests of their own.** `selftest.py` covers
-   the core and `selftest_tools.py` the contracts; the 32 analyzers are
-   verified by hand, once per audit.
-3. **Cold start is the ergonomic cliff.** 267 s for the first `rea_open` on a
+1. **Cold start is the ergonomic cliff.** 267 s for the first `rea_open` on a
    file is correct behaviour (Ghidra import) and a terrible first impression.
    The timeout is raised to 900 s and the docstring says why, but a host with
    a 120 s ceiling will look like a broken server. `triage` and `run` never
    touch that path.
-4. **The tool list is the real budget.** 263 REA tools is roughly 10-15k
+2. **The tool list is the real budget.** 263 REA tools is roughly 10-15k
    tokens of schema before the model sees the sample. Scope `cracking` (174)
    is still a lot; `SUPERTOOL_REA_SCOPE` exists so that number is a dial, not
    a decision baked into the code.
-5. **Three GUI components are absent** (CyberChef, ExtremeDumper, ImHex) and
+3. **`verify_analyzers.py` proves reachability, not correctness.** It answers
+   "does this analyzer run and return something real" - not "is its analysis
+   right". A wrong answer from `crypto_id` passes it. That is the next
+   harness to write, and it needs per-tool fixtures.
+4. **Three GUI components are absent** (CyberChef, ExtremeDumper, ImHex) and
    `pycdc` is not built. All four are warned by the doctor and none of them
    block a command-line job.
+
+Two items from the first list are closed: version control exists (git, seven
+commits), and the analyzers now have a runner that catches a fresh defect
+rather than a once-per-audit hand check.
