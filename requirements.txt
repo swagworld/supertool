@@ -1,0 +1,28 @@
+# supertool - python dependencies, pinned
+#
+# The kit is stdlib-first on purpose: every analyzer in tools/ and the whole
+# HEXPYRION pipeline run on a bare CPython 3.11.  These are the extras that
+# a specific tool needs, and each line names the tool so an install can be
+# trimmed instead of guessed at.
+#
+#   python -m pip install -r requirements.txt
+#
+# Python: 3.11 (the pinned interpreter in install.ps1). 3.9+ works for most
+# tools; the MCP server needs 3.10+ for the typing it uses.
+
+# ---- the MCP server (mcp_server/server.py) ------------------------------
+mcp==1.30.0
+
+# ---- analyzers ----------------------------------------------------------
+pefile==2024.8.26        # pe_analyze, dotnet_analyze, driver_analyze, c2_extract
+yara-python==4.5.4       # yara_gen (rule authoring); tools/YARA bundles the engine
+cryptography==46.0.7     # licence.py (Ed25519 verify) only
+
+# ---- live instrumentation ----------------------------------------------
+frida==17.26.2           # frida_bridge, frida_kit
+frida-tools==14.13.1     # the `frida` CLI frida_bridge shells out to
+
+# ---- not python ---------------------------------------------------------
+# Node 24.22.3 lives in runtime/node (REA 6.10.1 needs >= 24.22.1).
+# Ghidra 12.2 and a JDK 25 are external; mcp_server/rea_env.json pins their
+# paths. See VENDOR.md for versions and restore commands.

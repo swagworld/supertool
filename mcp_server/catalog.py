@@ -130,6 +130,99 @@ VENDOR_GUI = {
     "x64dbg": "x96dbg.exe",
 }
 
+# A GUI cannot be driven over MCP, so "not available" is the wrong answer: the
+# agent needs the headless equivalent that answers the same question.  Each
+# entry is what to call instead.
+HEADLESS = {
+    "CyberChef": "decode the data with blobread, or reach for the REA tools "
+                 "(rea_call with extract_artifact / inspect_bytes)",
+    "ExtremeDumper": "run('memdump', path) for a live dump, or "
+                     "analyze(kind='dotnet') for static .NET metadata",
+    "ImHex": "run('sig_scan', path, '--pattern <hex bytes>') for pattern "
+             "search, or triage(path) for layout and entropy",
+    "NoVmp": "run('packers', path) to confirm VMProtect, then packers(path, "
+             "unpack=True) for the dry-run plan",
+    "retoolkit": "use the individual tools directly - catalog('pe') lists them",
+    "Themida": "run('packers', path) scores Themida/WinLicense and names the "
+               "next step",
+    "UD_SystemInformer": "rea_call('capture_process_scenario', ...) for live "
+                         "process facts, or run('hollows_hunter', path)",
+    "VMProtect": "run('packers', path) to confirm VMProtect, then "
+                 "packers(path, unpack=True)",
+    "x64dbg": "run('anti_debug_lab', path) to profile the checks, or "
+              "rea_open(path) for the disassembly and pcode",
+}
+
+# how to call the python analyzers that need more than a path.  Without this
+# the catalog says a tool exists and the agent has no way to invoke it.
+USAGE = {
+    "bindiff_lite": 'run("bindiff", args="<fileA> <fileB>")',
+    "blobread": 'run("blobread", args="<hex|base64|blob string>")',
+    "dll_loader": 'run("dll_loader", args="<dll> <target process>" )',
+    "frida_kit": 'run("frida_kit", args="--list") then args="<template> <target>"',
+    "hash_lookup": 'run("hash_lookup", args="<hash or path>")',
+    "offset_db": 'run("offset_db", args="games") or args="--set <game> <version>"',
+    "sig_scan": 'run("sig_scan", path, "--pattern E8 ?? ?? ?? ?? 48 89")',
+    "shellcode_lab": 'run("shellcode_lab", args="--hex <shellcode bytes>")',
+    "yara_gen": 'run("yara_gen", path) or args="<sample or strings>"',
+    "syscall_map": 'run("syscall_map", args="NtCreateFile") or args="0x55"',
+    "ghidra_bridge": 'run("ghidra_bridge", args="analyze <file>")',
+    "ida_import": 'run("ida_import", args="list") then args="import <export.json>"',
+    "patch_builder": 'run("patch_builder", path, "--rva 0x1234 --bytes 90909090")',
+    "ida_supertool": "an IDAPython plugin - load it inside IDA, not over MCP",
+    "frida_bridge": 'run("frida_bridge", args="list") or args="attach <pid>"',
+    "live_sync": 'run("live_sync", args="status") - it is a sync server',
+    "report_gen": 'report(path) is the MCP-native way; run("report_gen", path, "--text") for text',
+
+    # the analyzers that take a path but also useful flags
+    "auto_unpack": 'run("auto_unpack", path, "--dry-run")',
+    "string_decrypt": 'run("string_decrypt", path, "--algo xor --deep")',
+    "ext_capa": 'run("ext_capa", path, "--json")',
+    "ext_hollows": 'run("ext_hollows", args="<pid>") or args="--dir <out>"',
+    "ext_pesieve": 'run("ext_pesieve", args="<pid> --json")',
+    "ext_novmp": 'run("ext_novmp", path) or args="<file> --vtl <vtl>"',
+    "hex_route": 'run("hex_route", path, "--dry --json") or args="<file> --backend ghidra"',
+    "idawall": 'run("idawall", path, "--name <fn>")',
+    "memdump": 'run("memdump", args="<pid> --out dumps") or args="--all --out dumps"',
+    "rea_bridge": 'rea_health() / rea() / rea_open(path) are the MCP-native way',
+    "reai": 'run("reai", path) - the interactive front door, non-interactive flags only',
+    "reproject": 'run("reproject", args="--artifacts <dir> --out <dir>")',
+    "rethemida": 'run("rethemida", path, "--json") or args="<path> --recurse"',
+    "retool": 'run("retool", args="identify <file>") - subcommands: identify, route, ...',
+    "selftest": 'run("selftest") - no arguments, it is the core test suite',
+    "wallbreak": 'run("wallbreak", path, "--dry")',
+
+    # HEXPYRION: the Python/Nuitka recovery pipeline.  Each stage takes the
+    # previous stage's output directory, so the usage strings carry the shape.
+    "cython_map": 'run("cython_map", args="<pyd> <decomp> <out>")',
+    "hex_addr": 'run("hex_addr", args="<exe> <addr> [addr ...]")',
+    "hex_auto": 'run("hex_auto", path) - runs the whole recovery pipeline',
+    "hex_brief": 'run("hex_brief", path, "--out <dir>")',
+    "hex_cleanup": 'run("hex_cleanup", args="<src> --out <dir> --apply")',
+    "hex_cystrings": 'run("hex_cystrings", args="<pyd> --out <dir>")',
+    "hex_delift": 'run("hex_delift", args="<src> --out <dir>")',
+    "hex_helper_id": 'run("hex_helper_id", args="<src> --from-source <src>")',
+    "hex_helperid": 'run("hex_helperid", args="<tree> --out <dir> --map <map>")',
+    "hex_importfix": 'run("hex_importfix", args="<tree> --apply")',
+    "hex_imports": 'run("hex_imports", args="<tree> --apply")',
+    "hex_native": 'run("hex_native", path, "-o <out>")',
+    "hex_pkgfix": 'run("hex_pkgfix", args="<tree> --apply")',
+    "hex_rank": 'run("hex_rank", args="<src> --entry <module>")',
+    "hex_reassemble": 'run("hex_reassemble", args="<extract dir> -o <out> --validate")',
+    "hex_rebuild": 'run("hex_rebuild", args="<src> -o <out> --verify")',
+    "hex_receiver": 'run("hex_receiver", path, "--apply")',
+    "hex_runtime_names": 'run("hex_runtime_names", args="<file> --out <dir>")',
+    "hex_skeleton": 'run("hex_skeleton", args="<module> -o <out>")',
+    "hex_submap": 'run("hex_submap", args="<tree> --map <map> --out <dir>")',
+    "ida_decompile_all": 'run("ida_decompile_all", path) - drives IDA batch decompile',
+    "pyi_extract": 'run("pyi_extract", args="<app.exe> <out dir>")',
+
+    # vendored console tools whose argument order is not "file first"
+    "YARA": 'run("YARA", args="<rules.yar> <file>") - rules file comes first',
+    "capa": 'run("capa", path, "--json") - or args="<file> -v" for verbose',
+    "hollows_hunter": 'run("hollows_hunter", args="/pid <pid>") or args="/quiet" to scan all',
+}
+
 
 def _doc_of(path):
     try:
@@ -184,17 +277,24 @@ def _find(root, folder, rel):
 
 
 def _entry(root, name, script, group, kind, tags, note=""):
-    return {
+    usage = USAGE.get(name, "")
+    if kind == "gui":
+        usage = HEADLESS.get(name, "no headless equivalent - launch it by hand")
+    entry = {
         "name": name,
         "script": script,
         "group": group,
         "kind": kind,
         "tags": tags,
+        "usage": usage,
         "doc": note or _doc_of(script) or "no description",
         "takes_path": kind == "python" and _takes_path(script),
         "slow": name in SLOW,
         "relative": os.path.relpath(script, root).replace("\\", "/") if script else "",
     }
+    if kind == "gui":
+        entry["headless"] = HEADLESS.get(name, "")
+    return entry
 
 
 def discover(root, tools_dir, hexp_dir):

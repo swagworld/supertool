@@ -445,6 +445,8 @@ def verify(zip_path, outdir):
         "supertool/scripts/verify_mcp.py",
         "supertool/scripts/verify_analyzers.py",
         "supertool/scripts/verify_correctness.py",
+        "supertool/scripts/verify_mcp_full.py",
+        "supertool/requirements.txt",
         "supertool/VENDOR.md",
         "supertool/tools/doctor.py",
         "supertool/tools/fetch_third_party.py",

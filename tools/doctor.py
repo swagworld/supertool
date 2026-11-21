@@ -245,17 +245,22 @@ def check_binaries():
 
 
 def _has_installed_files(full, depth=2):
-    """a source tree keeps its files one level down; look before crying pending"""
+    """a source tree keeps its files one level down; look before crying pending.
+
+    The file scan happens before the prune: pruning first means the deepest
+    allowed directory is emptied before its own files are looked at, which is
+    how a fully installed x64dbg (tools/x64dbg/bin/Release/x96dbg.exe) was
+    still reported as missing.
+    """
     if not os.path.isdir(full):
         return False
     base = full.rstrip("\\/").count(os.sep)
-    for dirpath, _dirs, files in os.walk(full):
-        if dirpath.count(os.sep) - base >= depth:
-            _dirs[:] = []
-            continue
+    for dirpath, dirs, files in os.walk(full):
         for name in files:
-            if name.lower().endswith((".exe", ".py", ".dll", ".jar", ".html")):
+            if name.lower().endswith((".exe", ".py", ".dll", ".jar", ".html", ".so", ".dylib")):
                 return True
+        if dirpath.count(os.sep) - base >= depth:
+            dirs[:] = []
     return False
 
 
@@ -275,7 +280,7 @@ def check_third_party():
             state = "installed" if _has_installed_files(full) else "not bundled"
             rows.append(("third-party " + item.get("name", folder), OK, state))
             continue
-        if full and _has_installed_files(full, depth=1):
+        if full and _has_installed_files(full, depth=2):
             rows.append(("third-party " + item.get("name", folder), OK, "installed"))
             continue
         pending.append(item.get("name", folder))

@@ -420,6 +420,8 @@ def catalog(topic: str = "") -> dict[str, Any]:
             "group": entry["group"],
             "kind": entry["kind"],
             "tags": entry.get("tags", []),
+            "usage": entry.get("usage", ""),
+            "headless": entry.get("headless", ""),
             "doc": entry["doc"],
             "takes_path": entry["takes_path"],
             "slow": entry["slow"],
@@ -446,6 +448,17 @@ def run(name: str, path: str = "", args: str = "") -> dict[str, Any]:
     if not entry:
         return {"ok": False, "error": "unknown analyzer %r" % name,
                 "hint": "call catalog() for the list"}
+    if entry["kind"] == "gui":
+        # A GUI cannot be driven over this protocol.  Refusing with the path to
+        # the binary is a dead end for the agent; hand it the headless tool
+        # that answers the same question instead.
+        return {"ok": False, "tool": name, "kind": "gui",
+                "error": "GUI bundle - not drivable over MCP",
+                "binary": entry["script"],
+                "instead": entry.get("headless") or
+                           "no headless equivalent; launch it by hand",
+                "hint": "call catalog(topic=...) for a tool that can answer "
+                        "headlessly"}
     if path:
         path = resolve(path)
         if not os.path.isfile(path):
