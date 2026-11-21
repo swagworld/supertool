@@ -68,6 +68,7 @@ sys.path.insert(0, HERE)
 from catalog import discover, run_analyzer   # noqa: E402
 from catalog import EXCLUDE as _EXCLUDED     # noqa: E402
 from rea_bridge import BRIDGE as REA, ReaError, text_of, COLD_START_TIMEOUT   # noqa: E402
+from ida_bridge import BRIDGE as IDA, IdaError, text_of as ida_text, idat_path  # noqa: E402
 
 INSTRUCTIONS = """\
 supertool - a reverse engineering workstation for AI agents.
@@ -713,6 +714,162 @@ def rea_open(path: str, architecture: str = "", format: str = "") -> dict[str, A
     return {"ok": not opened.get("isError", False), "path": path,
             "open": open_data if open_data is not None else open_text[:4000],
             "overview": view_data if view_data is not None else view_text[:8000]}
+
+
+# --------------------------------------------------------------------------
+# IDA Pro - the third engine, proxied the same way as REA
+# --------------------------------------------------------------------------
+#
+# `ida-pro-mcp` is its own stdio server, but the work happens in the IDA
+# plugin on 127.0.0.1:13337.  Holding it as a child means one host entry
+# covers it, and ida_health can say "open IDA" instead of failing obscurely.
+
+@mcp.tool()
+def ida(topic: str = "") -> dict[str, Any]:
+    """IDA Pro's tool surface, through the ida-pro-mcp plugin.
+
+    Filter by name or description.  Call a tool with ida_call.  Common ones:
+    decompile_function, list_functions, xrefs_to, rename_function,
+    get_strings, patch_address_assembles.  Requires IDA running with the
+    plugin loaded - ida_health says whether that is true.
+    """
+    if not IDA.enabled:
+        return {"ok": False, "error": "the IDA bridge is off (SUPERTOOL_IDA=0)"}
+    if not IDA.health().get("plugin_listening"):
+        return {"ok": False,
+                "error": "IDA is not answering on the plugin port",
+                "fix": "open IDA, load a database, and make sure the "
+                       "ida-pro-mcp plugin is enabled",
+                "alternative": "ida_headless(path) drives idat.exe instead, "
+                               "with no session",
+                "health": IDA.health()}
+    try:
+        rows = IDA.search(topic)
+        total = len(IDA.tools())
+    except IdaError as exc:
+        return {"ok": False, "error": str(exc), "health": IDA.health()}
+    return {"ok": True, "count": len(rows), "total": total, "tools": rows}
+
+
+@mcp.tool()
+def ida_call(tool: str, arguments: str = "") -> dict[str, Any]:
+    """Call any IDA Pro tool by name.
+
+    tool       e.g. decompile_function, list_functions, get_strings
+    arguments  a JSON object as text, e.g. {"name": "main"} or {"address": "0x401000"}
+
+    IDA keeps the database open between calls, so analyse once and query.
+    """
+    if not IDA.enabled:
+        return {"ok": False, "error": "the IDA bridge is off (SUPERTOOL_IDA=0)"}
+    if not IDA.health().get("plugin_listening"):
+        return {"ok": False,
+                "error": "IDA is not answering on the plugin port",
+                "fix": "open IDA with a database loaded; the plugin listens on "
+                       "127.0.0.1:13337",
+                "alternative": "ida_headless(path) for an unattended run"}
+    payload = {}
+    if arguments.strip():
+        try:
+            payload = json.loads(arguments)
+        except Exception as exc:
+            return {"ok": False, "error": "arguments is not JSON: %r" % (exc,),
+                    "hint": 'pass {"name": "main"}'}
+        if not isinstance(payload, dict):
+            return {"ok": False, "error": "arguments must be a JSON object"}
+    t0 = time.time()
+    try:
+        result = IDA.call(tool, payload)
+    except IdaError as exc:
+        return {"ok": False, "tool": tool, "error": str(exc), "health": IDA.health()}
+    text, structured = ida_text(result)
+    out = {"ok": not result.get("isError", False), "tool": tool,
+           "seconds": round(time.time() - t0, 2)}
+    if structured is not None:
+        out["data"] = structured
+    if text:
+        out["text"] = text[:20000]
+        out["summary"] = text.strip().splitlines()[0][:220] if text.strip() else ""
+    return out
+
+
+@mcp.tool()
+def ida_headless(path: str, script: str = "") -> dict[str, Any]:
+    """Run IDA without a session: idat.exe in batch mode over one file.
+
+    Slow (a full auto-analysis) and it produces a database on disk rather than
+    a live session, but it needs nothing open.  Use it when ida_health says the
+    plugin is not listening, or on a machine with no desktop.
+
+    script is an optional IDAPython file to run after analysis; without one it
+    just analyses and reports what IDA says it found.
+    """
+    import tempfile
+    path = resolve(path)
+    if not os.path.isfile(path):
+        return missing(path)
+    exe = idat_path()
+    if not exe:
+        return {"ok": False, "error": "idat.exe not found",
+                "hint": "set SUPERTOOL_IDA_CMD to your idat64.exe"}
+    workdir = tempfile.mkdtemp(prefix="st_ida_")
+    out_json = os.path.join(workdir, "ida_out.json")
+    if script:
+        script = resolve(script)
+        if not os.path.isfile(script):
+            return missing(script)
+        runner = script
+    else:
+        runner = os.path.join(workdir, "export.py")
+        with open(runner, "w", encoding="utf-8") as fh:
+            fh.write(
+                "import json, idautils, idaapi, idc\n"
+                "out = {'functions': idaapi.get_func_qty(),\n"
+                "       'names': sum(1 for _ in idautils.Names()),\n"
+                "       'strings': sum(1 for _ in idautils.Strings()),\n"
+                "       'segments': sum(1 for _ in idautils.Segments())}\n"
+                "with open(r'%s', 'w') as fh:\n"
+                "    json.dump(out, fh)\n"
+                "idc.qexit(0)\n" % out_json.replace("\\", "\\\\"))
+    cmd = [exe, "-A", "-S\"%s\"" % runner, path]
+    t0 = time.time()
+    rc, out, err = run_cmd(cmd, timeout=1800)
+    data = None
+    if os.path.isfile(out_json):
+        try:
+            with open(out_json, "r", encoding="utf-8") as fh:
+                data = json.load(fh)
+        except Exception:
+            data = None
+    result = {"ok": rc == 0, "path": path, "idat": exe,
+              "seconds": round(time.time() - t0, 1),
+              "database": os.path.join(
+                  os.path.dirname(path),
+                  os.path.splitext(os.path.basename(path))[0] + ".i64"),
+              "output": tail(out or err, 30)}
+    if data is not None:
+        result["analysis"] = data
+    return result
+
+
+@mcp.tool()
+def ida_health() -> dict[str, Any]:
+    """Is IDA usable right now?  Reports the plugin port, the package, idat.exe
+    and what to do about whichever is missing."""
+    info = IDA.health()
+    if not info.get("enabled"):
+        return {"ok": False, "ida": info,
+                "note": "SUPERTOOL_IDA=0 disables the bridge"}
+    if info.get("plugin_listening"):
+        try:
+            info["tools"] = len(IDA.tools(refresh=True))
+        except Exception as exc:
+            info["tools_error"] = str(exc)
+        return {"ok": True, "mode": "live session", "ida": info}
+    return {"ok": False, "mode": "offline",
+            "ida": info,
+            "fix": "open IDA with a database, or use ida_headless(path)",
+            "headless_available": bool(info.get("idat"))}
 
 
 @mcp.tool()

@@ -90,6 +90,7 @@ TAGS = {
     "pe-sieve":         (["dump", "dynamic"], "PE-sieve process scanner"),
     "pe_analyze":       (["pe", "native"], "native PE analyzer"),
     "protocol_decode":  (["network", "protocol"], "network protocol decoder"),
+    "qtcall":           (["qt", "runtime", "call"], "call Qt functions in a live process"),
     "report_gen":       (["report"], "HTML/text report generator"),
     "retoolkit":        (["native", "suite"], "RE tool bundle"),
     "shellcode_lab":    (["shellcode", "native"], "shellcode disassembler + emulator"),
@@ -216,6 +217,7 @@ USAGE = {
     "hex_submap": 'run("hex_submap", args="<tree> --map <map> --out <dir>")',
     "ida_decompile_all": 'run("ida_decompile_all", path) - drives IDA batch decompile',
     "pyi_extract": 'run("pyi_extract", args="<app.exe> <out dir>")',
+    "qtcall": 'run("qtcall", args="resolve --process IRONICS"), then args="lua --process IRONICS --object 0xPTR"',
 
     # vendored console tools whose argument order is not "file first"
     "YARA": 'run("YARA", args="<rules.yar> <file>") - rules file comes first',
