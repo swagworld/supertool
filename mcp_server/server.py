@@ -286,18 +286,79 @@ def packers(path: str, unpack: bool = False) -> dict[str, Any]:
     return result
 
 
+def _quick_strings(path, min_len=6, limit=4000):
+    """fallback string scan for files FLOSS refuses
+
+    FLOSS caps at 16 MB ("cannot deobfuscate strings from files larger than
+    0x1000000 bytes"), which is most installers and every protected binary
+    worth looking at.  Returning only that error leaves the agent with nothing,
+    so read the file in chunks and collect ASCII and UTF-16LE runs.  Bounded:
+    `limit` strings, 1 MB chunks, so a 1 GB file does not become a memory
+    problem.
+    """
+    import re
+    ascii_re = re.compile(rb"[\x20-\x7e]{%d,}" % min_len)
+    wide_re = re.compile((r"(?:[\x20-\x7e]\x00){%d,}" % min_len).encode())
+    seen = []
+    seen_set = set()
+    try:
+        with open(path, "rb") as fh:
+            tail = b""
+            while len(seen) < limit:
+                chunk = fh.read(1024 * 1024)
+                if not chunk:
+                    break
+                buf = tail + chunk
+                for match in ascii_re.finditer(buf):
+                    text = match.group().decode("ascii", "replace")
+                    if text not in seen_set:
+                        seen_set.add(text)
+                        seen.append(text)
+                        if len(seen) >= limit:
+                            break
+                for match in wide_re.finditer(buf):
+                    text = match.group().decode("utf-16-le", "replace")
+                    if text not in seen_set:
+                        seen_set.add(text)
+                        seen.append(text)
+                        if len(seen) >= limit:
+                            break
+                tail = buf[-64:]
+    except Exception as exc:
+        return [], repr(exc)
+    return seen, ""
+
+
 @mcp.tool()
 def strings(path: str, decrypt: bool = False) -> dict[str, Any]:
     """String extraction: FLOSS for obfuscated and stack strings, plus the
-    decoder pass when decrypt=true (slower, runs an XOR/RC4 sweep)."""
+    decoder pass when decrypt=true (slower, runs an XOR/RC4 sweep).
+
+    FLOSS refuses files over 16 MB; for those this falls back to a bounded
+    ASCII + UTF-16LE scan so a large installer still returns strings.
+    """
     path = resolve(path)
     if not os.path.isfile(path):
         return missing(path)
     rc, out, err = run_cmd([PYTHON, hexp_path("ext_floss.py"), path], timeout=180)
-    result = {"ok": rc == 0, "path": path, "floss": tail(out or err, 120, 12000)}
+    text = out or err or ""
+    too_big = "cannot deobfuscate strings from files larger than" in text
+    result = {"ok": rc == 0 and not too_big, "path": path}
+    if too_big or rc != 0:
+        found, why = _quick_strings(path)
+        result["floss"] = tail(text, 6)
+        result["fallback"] = "built-in ASCII + UTF-16LE scan"
+        result["count"] = len(found)
+        result["strings"] = found[:600]
+        if why:
+            result["error"] = why
+        result["note"] = ("FLOSS caps at 16 MB; these are plain strings only, "
+                          "not deobfuscated stack strings")
+    else:
+        result["floss"] = tail(text, 120, 12000)
     if decrypt:
         rc2, out2, err2 = run_cmd([PYTHON, tool_path("string_decrypt", "string_decrypt.py"),
-                               path], timeout=180)
+                                   path], timeout=180)
         result["decrypt"] = tail(out2 or err2, 80, 8000)
     return result
 

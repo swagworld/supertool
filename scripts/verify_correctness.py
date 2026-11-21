@@ -50,6 +50,7 @@ FIX_ENTRY = 0x1000
 FIX_IMAGE_BASE = 0x140000000
 FIX_SUBSYSTEM = 3             # CONSOLE
 FIX_IMPORT_DLL = b"KERNEL32.dll"
+FIX_IMPORT_FUNC = b"IsDebuggerPresent"
 
 FILE_ALIGN = 0x200
 SECT_ALIGN = 0x1000
@@ -131,15 +132,16 @@ def build_pe():
     name_rva = rdata_rva + 0x100
     ilt_rva = rdata_rva + 0x80
     iat_rva = rdata_rva + 0xA0
+    hint_name_rva = rdata_rva + 0x180
     struct.pack_into("<IIIII", rdata, 0x00, ilt_rva, 0, 0, name_rva, iat_rva)
-    # import by ordinal: the top bit set means the low 16 bits are the ordinal,
-    # so pefile needs no hint/name entry to resolve it.  A made-up RVA here
-    # makes pefile abandon the whole import table.
-    ordinal_thunk = 0x8000000000000001
-    struct.pack_into("<Q", rdata, 0x80, ordinal_thunk)
+    # one named import, so the anti-debug and C2 passes have something real to
+    # read: a hint/name entry is a 2-byte hint followed by the ASCII name.
+    struct.pack_into("<Q", rdata, 0x80, hint_name_rva)
     struct.pack_into("<Q", rdata, 0x88, 0)
-    struct.pack_into("<Q", rdata, 0xA0, ordinal_thunk)
+    struct.pack_into("<Q", rdata, 0xA0, hint_name_rva)
     struct.pack_into("<Q", rdata, 0xA8, 0)
+    rdata[0x180:0x180 + 2] = struct.pack("<H", 0)
+    rdata[0x182:0x182 + len(FIX_IMPORT_FUNC) + 1] = FIX_IMPORT_FUNC + b"\x00"
     rdata[0x100:0x100 + len(FIX_IMPORT_DLL) + 1] = FIX_IMPORT_DLL + b"\x00"
 
     return bytes(head + text + rdata)
@@ -354,6 +356,107 @@ def check_entropy(path, blob):
     return out
 
 
+def check_sig_scan(path):
+    """a pattern planted at a known offset must be found at that offset"""
+    blob = bytearray(b"\x00" * 64)
+    pattern = bytes.fromhex("deadbeef9090")
+    blob[0x20:0x20 + len(pattern)] = pattern
+    target = path + ".sigscan"
+    with open(target, "wb") as fh:
+        fh.write(bytes(blob))
+    data, err = run_tool(os.path.join(TOOLS, "sig_scan", "sig_scan.py"),
+                         target, ("DE AD BE EF ?? ??", "--json"))
+    os.remove(target)
+    if data is None:
+        return [{"check": "sig_scan ran", "ok": False, "detail": err}]
+    results = data.get("results") or []
+    offsets = []
+    for result in results:
+        for hit in result.get("offsets") or []:
+            offsets.append(hit.get("offset"))
+    return [
+        {"check": "sig_scan.match_count", "ok": len(offsets) == 1,
+         "detail": "planted 1 wildcard pattern, tool found %d" % len(offsets)},
+        {"check": "sig_scan.offset", "ok": offsets[:1] == [0x20],
+         "detail": "got %r, planted at 0x20" % (offsets[:1],)},
+    ]
+
+
+def check_bindiff(path):
+    """two files one byte apart must report exactly that one byte"""
+    original = bytearray(b"\x00" * 128)
+    original[0x40] = 0xDE
+    patched = bytearray(original)
+    patched[0x40] = 0x41
+    a, b = path + ".orig", path + ".patch"
+    with open(a, "wb") as fh:
+        fh.write(bytes(original))
+    with open(b, "wb") as fh:
+        fh.write(bytes(patched))
+    data, err = run_tool(os.path.join(TOOLS, "bindiff", "bindiff_lite.py"),
+                         a, (b, "--json"))
+    for leftover in (a, b):
+        try:
+            os.remove(leftover)
+        except OSError:
+            pass
+    if data is None:
+        return [{"check": "bindiff ran", "ok": False, "detail": err}]
+    return [
+        {"check": "bindiff.changed_bytes", "ok": data.get("total_bytes_changed") == 1,
+         "detail": "got %r, changed exactly 1 byte" % (data.get("total_bytes_changed"),)},
+        {"check": "bindiff.diff_count", "ok": (data.get("diff_count") or 0) >= 1,
+         "detail": "got %r" % (data.get("diff_count"),)},
+    ]
+
+
+def check_shellcode(_path):
+    """90 c3 is nop then ret on x86-64 - nothing to interpret"""
+    data, err = run_tool(os.path.join(TOOLS, "shellcode_lab", "shellcode_lab.py"),
+                         "", ("--hex", "90c3", "--arch", "x64", "--json"))
+    if data is None:
+        return [{"check": "shellcode_lab ran", "ok": False, "detail": err}]
+    mnemonics = [i.get("mnemonic") for i in (data.get("instructions") or [])]
+    return [{"check": "shellcode_lab.decode", "ok": mnemonics == ["nop", "ret"],
+             "detail": "got %r, want ['nop', 'ret']" % (mnemonics,)}]
+
+
+def check_blobread(_path):
+    """base64 of 'supertool' must decode to 'supertool'"""
+    import base64
+    wanted = "supertool"
+    encoded = base64.b64encode(wanted.encode()).decode()
+    env_python = PYTHON
+    try:
+        proc = subprocess.run([env_python, os.path.join(TOOLS, "blobread", "blobread.py"),
+                               encoded, "-t", "base64"],
+                              capture_output=True, text=True, errors="replace",
+                              encoding="utf-8", timeout=120, cwd=ROOT,
+                              stdin=subprocess.DEVNULL)
+    except Exception as exc:
+        return [{"check": "blobread ran", "ok": False, "detail": repr(exc)}]
+    blob = (proc.stdout or "") + (proc.stderr or "")
+    return [{"check": "blobread.decode", "ok": wanted in blob,
+             "detail": "decoded %r, want %r in the output" % (wanted, wanted)}]
+
+
+def check_anti_debug(path):
+    """the fixture imports IsDebuggerPresent, so the profiler must name it"""
+    data, err = run_tool(os.path.join(TOOLS, "anti_debug_lab", "anti_debug_lab.py"),
+                         path)
+    if data is None:
+        return [{"check": "anti_debug_lab ran", "ok": False, "detail": err}]
+    blob = json.dumps(data.get("findings") or data).upper()
+    return [
+        {"check": "anti_debug.detects_import", "ok": "ISDEBUGGERPRESENT" in blob,
+         "detail": "imported IsDebuggerPresent, tool said: %s" % (
+             [f.get("technique") or f.get("name") for f in
+              (data.get("findings") or [])][:4],)},
+        {"check": "anti_debug.category", "ok": bool(data.get("by_category")),
+         "detail": "categories: %r" % (list(data.get("by_category") or {})[:4],)},
+    ]
+
+
 def main():
     ap = argparse.ArgumentParser(description="fixture-based correctness checks")
     ap.add_argument("--json", action="store_true", help="machine readable output")
@@ -373,7 +476,10 @@ def main():
         fh.write(entropy_blob)
 
     rows = (check_pe(pe_path) + check_crypto(crypto_path) +
-            check_entropy(entropy_path, entropy_blob))
+            check_entropy(entropy_path, entropy_blob) +
+            check_sig_scan(entropy_path) + check_bindiff(entropy_path) +
+            check_shellcode(entropy_path) + check_blobread(entropy_path) +
+            check_anti_debug(pe_path))
     failed = [r for r in rows if not r["ok"]]
 
     if args.json:

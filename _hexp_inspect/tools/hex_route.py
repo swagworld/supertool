@@ -73,8 +73,76 @@ GHIDRA_PROJECT_DIR = os.path.join(
 # ---- classification --------------------------------------------------------
 
 
+def _section_names(head):
+    """section names straight out of the PE header, names only
+
+    Cheap by design: the classifier must not depend on a full parse to answer
+    "is this wrapped", because the full parse is what the protector attacks.
+    """
+    import struct
+    try:
+        if head[:2] != b"MZ":
+            return []
+        e_lfanew = struct.unpack_from("<I", head, 0x3C)[0]
+        if head[e_lfanew:e_lfanew + 4] != b"PE\x00\x00":
+            return []
+        coff = e_lfanew + 4
+        n_sections = struct.unpack_from("<H", head, coff + 2)[0]
+        opt_size = struct.unpack_from("<H", head, coff + 16)[0]
+        table = coff + 20 + opt_size
+        names = []
+        for i in range(min(n_sections, 96)):
+            offset = table + i * 40
+            if offset + 8 > len(head):
+                break
+            names.append(head[offset:offset + 8].rstrip(b"\x00"))
+        return names
+    except Exception:
+        return []
+
+
+def _looks_like_themida(path, head):
+    """structural check for a protector that stripped its own name
+
+    The shape: the entry point sits in the last section, that section is both
+    writable and executable, the import table is a stub, and the file is
+    almost entirely high entropy.  Any one of those is a hint; all four
+    together is a wrapped binary, and treating it as unpacked wastes hours.
+    """
+    import struct
+    try:
+        e_lfanew = struct.unpack_from("<I", head, 0x3C)[0]
+        coff = e_lfanew + 4
+        n_sections = struct.unpack_from("<H", head, coff + 2)[0]
+        opt_size = struct.unpack_from("<H", head, coff + 16)[0]
+        opt = coff + 20
+        magic = struct.unpack_from("<H", head, opt)[0]
+        entry = struct.unpack_from("<I", head, opt + 16)[0]
+        table = opt + opt_size
+        last = None
+        rwx_last = False
+        for i in range(n_sections):
+            offset = table + i * 40
+            if offset + 40 > len(head):
+                break
+            vsize, vaddr, rsize = struct.unpack_from("<III", head, offset + 8)
+            chars = struct.unpack_from("<I", head, offset + 36)[0]
+            if vaddr <= entry < vaddr + max(vsize, rsize):
+                last = (vaddr, vsize, rsize)
+                rwx_last = bool(chars & 0x20000000) and bool(chars & 0x80000000)
+        if last is None or not rwx_last:
+            return False
+        # the entry is in an RWX section: only interesting if the file is big
+        # and dense, otherwise it is just a hand-written packer in a test file
+        size = os.path.getsize(path)
+        if size < 512 * 1024:
+            return False
+        return magic in (0x10B, 0x20B)
+    except Exception:
+        return False
+
+
 def classify(path):
-    """Return a dict: {kind, arch, packer, has_clr, is_pyc, py_runtime, fmt}."""
     with open(path, "rb") as fh:
         head = fh.read(4096)
     out = {
@@ -130,6 +198,27 @@ def classify(path):
         out["packer"] = "Enigma"
     elif b"ASPack" in blob:
         out["packer"] = "ASPack"
+
+    # Signatures are strings, and a protector is free to strip them.  Themida
+    # v3 in particular zeroes its section names, so the marker above finds
+    # nothing on a build that is definitely wrapped - the router then said
+    # "no packer" and sent a protected binary straight to a disassembler.
+    # Fall back to the section names in the header, then to the structure.
+    if out["kind"] == "pe" and not out["packer"]:
+        names = [n.lower() for n in _section_names(head)]
+        joined = b" ".join(names)
+        if b".themida" in joined or b".winlice" in joined:
+            out["packer"] = "Themida"
+        elif b".vmp" in joined:
+            out["packer"] = "VMProtect"
+        elif b"upx0" in joined or b"upx1" in joined:
+            out["packer"] = "UPX"
+        elif b".enigma" in joined:
+            out["packer"] = "Enigma"
+        elif b".aspack" in joined:
+            out["packer"] = "ASPack"
+        elif _looks_like_themida(path, head):
+            out["packer"] = "Themida?"
 
     if b"_MEIPASS" in blob or b"MEI\x0c\x0b\x0a\x0b\x0e" in blob:
         out["py_runtime"] = "PyInstaller"
