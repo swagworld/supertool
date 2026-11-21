@@ -25,9 +25,21 @@ from mcp import ClientSession, StdioServerParameters      # noqa: E402
 from mcp.client.stdio import stdio_client                 # noqa: E402
 
 
+def _default_target():
+    """a real PE to point at - the vendored debugger if it is here, else the
+    interpreter's own binary, else notepad.  The old hardcoded x64dbg path
+    turned the whole proof into "no such file" on a kit without x64dbg."""
+    for candidate in (os.path.join(ROOT, "tools", "x64dbg", "bin", "x64", "UD_64.exe"),
+                      sys.executable,
+                      os.path.join(os.environ.get("SystemRoot", r"C:\Windows"),
+                                   "System32", "notepad.exe")):
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return sys.executable
+
+
 async def main():
-    target = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-        ROOT, "tools", "x64dbg", "bin", "x64", "UD_64.exe")
+    target = sys.argv[1] if len(sys.argv) > 1 else _default_target()
 
     params = StdioServerParameters(
         command=PYTHON,
@@ -104,14 +116,51 @@ async def main():
             r = await session.call_tool("catalog", {})
             data = _first(r)
             print("analyzers:", data.get("count"), "of", data.get("total"), "groups:", data.get("groups"))
+            print("excluded:", data.get("excluded"))
             for a in (data.get("analyzers") or [])[:6]:
-                print("   %-22s %-10s %s" % (a["name"], a["group"], a["doc"][:58]))
+                print("   %-22s %-10s %-7s %s" % (a["name"], a["group"], a.get("kind", "?"),
+                                                  a["doc"][:50]))
+
+            print()
+            print("--- catalog('unpack') : filter by job tag, not folder ---")
+            r = await session.call_tool("catalog", {"topic": "unpack"})
+            data = _first(r)
+            print("matches:", data.get("count"),
+                  "->", [a["name"] for a in (data.get("analyzers") or [])])
 
             print()
             print("--- run() escape hatch ---")
             r = await session.call_tool("run", {"name": "c2_extract", "path": target})
             data = _first(r)
             print("tool:", data.get("tool"), "ok:", data.get("ok"), "secs:", data.get("seconds"))
+
+            print()
+            print("--- a vendored console tool through run() ---")
+            r = await session.call_tool("run", {"name": "DIE", "path": target})
+            data = _first(r)
+            print("tool:", data.get("tool"), "ok:", data.get("ok"),
+                  "summary:", data.get("summary") or (data.get("output") or "")[:60])
+
+            print()
+            print("--- REA: the second engine behind the same entry ---")
+            r = await session.call_tool("rea_health", {})
+            health = _first(r)
+            rea = (health or {}).get("rea", {})
+            print("ok:", health.get("ok"), "version:", rea.get("version"),
+                  "tools:", rea.get("tools"), "scope:", rea.get("scope"))
+            print("node:", rea.get("node"))
+            print("pinned:", rea.get("pinned"))
+            if not health.get("ok"):
+                print("error:", health.get("error"))
+
+            if health.get("ok"):
+                print()
+                print("--- rea('decompile') : search REA's own surface ---")
+                r = await session.call_tool("rea", {"topic": "decompile"})
+                data = _first(r)
+                print("matches:", data.get("count"), "of", data.get("total"))
+                for t in (data.get("tools") or [])[:5]:
+                    print("   %-28s %s" % (t["name"], t["description"][:56]))
 
             print()
             print("--- enable() : promote three analyzers to real tools ---")

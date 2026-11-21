@@ -42,6 +42,7 @@ verified against the sha256 in `third_party/manifest.json`.
 - **nuitka_decompiler.py** (`_hexp_inspect/tools/hexpyrion/nuitka_decompiler.py`) — no license header found: vendored into HEXPYRION - attribute it or write your own
 - **REA source (duplicate)** (`rea-agents-src`) — duplicate of rea/: delete it
 - **FiveM offset dumper** (`tools/FiveM_Dumper`) — no license found: no upstream, no license - do not ship
+- **__pycache__** (`tools/__pycache__`) — not in the curated table and no license file: attribute it, or fetch it at install
 - **opencode checkout** (`_hexp_inspect/opencode_src`) — do not vendor a build of another product: use the installed opencode, do not ship a checkout
 - **REA (morluto/rea)** (`rea`) — redistributable, but it is someone else's product - depend on it: use `npx rea-agents` instead of shipping 861 MB of their checkout
 

@@ -31,6 +31,12 @@ REA replaced and wired in; the known defects patched in the tree.
   JSON host with a backup, `--verify` spawns the server and lists its tools.
   Codex (TOML) and OpenCode (JSONC) get snippets instead of a rewrite.
 - `server.json` and the registry manifest updated for the new surface.
+- `--http` actually binds the port it is given. It logged 8737 and served on
+  uvicorn's default 8000, because the flag was never applied to the server
+  settings; `--host` added alongside it.
+- `test_client.py` exercises the new surface (catalog kinds, tag filter, a
+  vendored console tool, `rea_health`, REA search) and picks a target file
+  that exists instead of assuming x64dbg is installed.
 
 **Catalog**
 - 74 → **90** entries: 74 python, 7 vendored console tools that actually run

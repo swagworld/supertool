@@ -20,15 +20,13 @@
    "url": "https://github.com/morluto/rea",
    "repo": null,
    "asset": null,
-   "dest": "rea-agents-src",
-   "version": "6.10.1",
+   "dest": "tools\\rea-agents-src",
    "license": "MIT",
    "sha256": null,
    "release": null,
    "asset_url": null,
    "fetched": true,
-   "fetch": false,
-   "note": "vendored, not fetched. rea/ is the built copy the MCP server runs; this is the matching source. The kit also bundles runtime/node 24.22.3 because REA requires Node >= 24.22.1"
+   "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
    "name": "CyberChef",

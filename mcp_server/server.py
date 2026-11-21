@@ -78,13 +78,16 @@ if you find a hole in it, tell me how to fix it - that is the whole point of
 this being open.
 
 Start with `triage` (what is this file), `route` (what do I do with it) and
-`doctor` (is this install usable). `catalog` lists all 74 analysers, `run`
-calls any of them, `enable` promotes chosen ones to first-class tools.
+`doctor` (is this install usable). `catalog` lists all 90 entries in the tree -
+python analyzers, vendored console tools and GUI bundles - and `catalog(topic)`
+filters them by job tag (pe, unpack, dotnet, yara, frida, ...). `run` calls any
+of them, `enable` promotes chosen ones to first-class tools.
 
 `rea` and `rea_call` reach the second engine: REA 6.10.1, held as a child
-process, 263 tools of disassembly, pcode, managed metadata, firmware and
-Frida work. `rea_open` is the usual way in - it opens a file and returns the
-overview. `rea_health` says whether that half is up.
+process, 174 tools of disassembly, pcode, managed metadata, firmware and Frida
+work (263 with `SUPERTOOL_REA_SCOPE=all`). `rea_open` is the usual way in - it
+opens a file and returns the overview; the first call on a file runs Ghidra and
+takes minutes. `rea_health` says whether that half is up.
 
 The tools are read-only: they analyse, they never execute or modify the
 sample. Everything runs offline except the hash lookups and the install-time
@@ -711,9 +714,18 @@ def main():
     ap = argparse.ArgumentParser(description="supertool MCP server")
     ap.add_argument("--http", type=int, nargs="?", const=8737, default=0,
                     help="serve streamable http on this port instead of stdio")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="interface for --http (default 127.0.0.1; use 0.0.0.0 "
+                         "only behind something that authenticates)")
     args = ap.parse_args()
     if args.http:
-        log.info("serving streamable http on port %s (free, no key needed)", args.http)
+        # The port has to be set on the server's own settings: passing it to
+        # run() is not enough, and a server that logs 8737 while binding 8000
+        # is worse than one that never had the flag.
+        mcp.settings.host = args.host
+        mcp.settings.port = args.http
+        log.info("serving streamable http on %s:%s (free, no key needed)",
+                 args.host, args.http)
         mcp.run(transport="streamable-http")
     else:
         log.info("serving stdio")

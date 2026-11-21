@@ -324,6 +324,9 @@ method: run it, do not read it.
 | `run("DIE", path)` - vendored console tool | ok, runs through the same `run()` surface |
 | `triage notepad.exe` | ok, 0.3 s |
 | `mcp_wire.py --write` | registered in 4 hosts, `ida-pro-mcp` preserved, backups written |
+| `server.py --http 8737` | binds **8737**, answers `initialize` over streamable HTTP; before the fix it logged 8737 and served 8000 |
+| `test_client.py` against a stock MCP client | 19 tools, catalog 90, tag filter 8, `DIE` via `run()`, REA 6.10.1 / 174 / `cracking` |
+| `pack.py --verify` | package `1.1.0`, 174 files, 25 required entries, **0 missing** |
 | pipe sweep, all 32 first-party analyzers, no `PYTHONIOENCODING` | **32/32 clean, 0 `UnicodeEncodeError`** (was 5 crashing) |
 | `tools/doctor.py` | **44 ok / 4 warn / 0 fail** (was 40 ok / 8 warn / 2 fail) |
 
