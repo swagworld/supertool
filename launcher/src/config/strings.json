@@ -1,0 +1,18 @@
+{
+  "errors": {
+    "notFound": "Tool not found at expected path",
+    "loadFailed": "Failed to load tool configuration",
+    "aiUnavailable": "AI service is not available"
+  },
+  "ai": {
+    "welcome": "supertool AI — powered by OpenCode. ask me anything about RE, malware analysis, or your tools.",
+    "analyzing": "analyzing file...",
+    "thinking": "thinking...",
+    "error": "AI request failed. check your connection and API key."
+  },
+  "status": {
+    "ready": "ready",
+    "scanning": "scanning tools...",
+    "loading": "loading..."
+  }
+}

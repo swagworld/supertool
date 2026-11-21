@@ -1,0 +1,103 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2026-07-28/server.schema.json",
+  "name": "io.github.olivia/supertool",
+  "description": "Reverse engineering toolkit as MCP tools: triage, route, deep analysis, packer detection, string extraction, packer scoring, the written playbook and a full HTML report - plus REA 6.10.1 behind the same entry, 174 disassembly, pcode, managed-metadata, firmware and Frida tools. Free, built by Olivia.",
+  "version": "1.1.0",
+  "repository": {
+    "url": "https://github.com/olivia/supertool",
+    "source": "github"
+  },
+  "websiteUrl": "https://discord.gg/ojailbreaks",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "supertool-mcp",
+      "version": "1.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.supertool.example/mcp"
+    }
+  ],
+  "tools": [
+    {
+      "name": "ping",
+      "description": "Self test: the server can spawn a child process and the tree is in place."
+    },
+    {
+      "name": "doctor",
+      "description": "Readiness check: binaries, hardcoded paths, stubs, launcher manifest, console encoding."
+    },
+    {
+      "name": "triage",
+      "description": "Static triage of any file: identity, hashes, format, layout, symbols, strings, packer fingerprints."
+    },
+    {
+      "name": "route",
+      "description": "Classify a file and name the pipeline and the exact command to run next."
+    },
+    {
+      "name": "analyze",
+      "description": "Deep static analysis: pe, dotnet, crypto, entropy, driver, vtable."
+    },
+    {
+      "name": "packers",
+      "description": "Themida/WinLicense score plus the other protectors."
+    },
+    {
+      "name": "strings",
+      "description": "FLOSS obfuscated and stack string extraction, optional decoder pass."
+    },
+    {
+      "name": "guide",
+      "description": "The written playbook by topic."
+    },
+    {
+      "name": "catalog",
+      "description": "Every analyzer in the kit with the job tags it answers, filterable."
+    },
+    {
+      "name": "run",
+      "description": "Run any analyzer from the catalog by name, vendored console binaries included."
+    },
+    {
+      "name": "enable",
+      "description": "Promote chosen analyzers to first-class tools and notify the client."
+    },
+    {
+      "name": "disable",
+      "description": "Remove promoted tools again to keep the context small."
+    },
+    {
+      "name": "rea",
+      "description": "Search REA's own tool surface - the deep engine: disassembly, pcode, managed metadata, firmware, Frida."
+    },
+    {
+      "name": "rea_call",
+      "description": "Call any REA tool by name. REA keeps state between calls, so open once and then query."
+    },
+    {
+      "name": "rea_open",
+      "description": "Open a file in REA and return its overview - the first step of a REA session."
+    },
+    {
+      "name": "rea_health",
+      "description": "Is the REA half usable: bundled node, entry point, family scope, child state, provider."
+    },
+    {
+      "name": "report",
+      "description": "Start the full HTML/text report; returns a job id."
+    },
+    {
+      "name": "report_status",
+      "description": "Poll a report job."
+    }
+  ],
+  "support": "https://discord.gg/ojailbreaks"
+}

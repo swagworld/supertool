@@ -1,0 +1,87 @@
+# supertool - what is tracked and what is not
+#
+# The rule: first-party code, docs and configuration are tracked. Anything
+# that is a vendor drop, a build artefact, a download, or a secret is not -
+# those are pinned by version in VENDOR.md and restored by install.ps1 or
+# fetch_third_party.py.
+#
+# The consequence, stated plainly: a fresh clone is the *source* of the kit,
+# not a runnable one. Run install.ps1 and it becomes runnable.
+
+# ---- bytecode, caches, editor noise -------------------------------------
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+
+# ---- build output -------------------------------------------------------
+dist/
+build/
+out/
+*.spec
+launcher/dist/
+launcher/node_modules/
+
+# ---- Node drops ---------------------------------------------------------
+node_modules/
+runtime/node/
+
+# ---- the vendored engines (pinned in VENDOR.md, not tracked) ------------
+rea/
+rea-agents-src/
+_hexp_inspect/opencode_src/
+_hexp_inspect/_pycdc_modern/
+
+# ---- vendored third-party binaries --------------------------------------
+# the console tools and GUI bundles that ships as someone else's release
+tools/DIE/
+tools/capa/
+tools/FLOSS/
+tools/YARA/
+tools/UPX/
+tools/x64dbg/
+tools/ImHex/
+tools/NoVmp/
+tools/Themida/
+tools/VMProtect/
+tools/pe-sieve/
+tools/hollows_hunter/
+tools/UD_SystemInformer/
+tools/retoolkit/
+tools/CyberChef/
+tools/ExtremeDumper/
+tools/dnspy/
+tools/de4dot/
+_hexp_inspect/tools/dnspy/
+_hexp_inspect/tools/de4dot/
+
+# excluded from the catalog on purpose - the source stays, the binaries do not
+tools/FiveM_Dumper/*.exe
+tools/FiveM_Dumper/**/*.exe
+
+# a vendored folder keeps its GET.txt note in the repo (it is our file)
+!tools/*/GET.txt
+
+# ---- local state, secrets, outputs --------------------------------------
+keys/
+exports/
+sync/*.json
+*.log
+licence.txt
+.rea/
+*.zip
+*.7z
+*.rar
+
+# ---- machine-specific --------------------------------------------------
+*.bak
+*.supertool-backup
+*.orig
+*.rej

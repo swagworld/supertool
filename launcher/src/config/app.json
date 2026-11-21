@@ -1,0 +1,28 @@
+{
+  "name": "Supertool",
+  "productName": "Supertool",
+  "desc": "RE Toolkit Launcher — All-In-One",
+  "version": "1.0.0",
+  "url": "https://discord.gg/ojailbreaks",
+  "notice": "v{version} — Built by Olivia",
+  "year": "2024",
+  "author": {
+    "name": "Olivia",
+    "nickname": "ollie",
+    "url": "https://discord.gg/ojailbreaks"
+  },
+  "about": {
+    "desc": "Supertool is a Windows-based RE toolkit launcher with AI-powered analysis, tool management, and native process inspection"
+  },
+  "baseDir": "",
+  "toolsDir": "tools",
+  "width": 1100,
+  "height": 800,
+  "resizable": true,
+  "debug": false,
+  "ai": {
+    "provider": "opencode",
+    "model": "minimax-m3.1-flash-free",
+    "maxTokens": 4096
+  }
+}

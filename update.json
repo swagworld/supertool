@@ -1,0 +1,15 @@
+{
+  "name": "supertool",
+  "version": "1.1.0",
+  "author": "Olivia",
+  "support": "https://discord.gg/ojailbreaks",
+  "free": true,
+  "note": "free to use, modify and share. Fixes and new tools come from the Discord.",
+  "bundled": {
+    "rea": "6.10.1",
+    "node": "24.22.3 (runtime/node, portable)",
+    "ghidra": "12.2 (external, pinned in mcp_server/rea_env.json)"
+  },
+  "release_api": "",
+  "update_check": "the installer reads this file; a blank release_api means no check"
+}

@@ -1,0 +1,31 @@
+const { BrowserWindow } = require('electron');
+const { getPath, formatUrl } = require('./helper');
+
+function createSplash() {
+  const splash = new BrowserWindow({
+    frame: false,
+    width: 600,
+    height: 400,
+    maxWidth: 600,
+    maxHeight: 400,
+    transparent: true,
+    alwaysOnTop: true,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: getPath('./main/preload.js')
+    }
+  });
+
+  splash.setMenu(null);
+
+  splash.loadURL(formatUrl({
+    pathname: getPath('splash.html'),
+    protocol: 'file:',
+    slashes: true
+  }));
+
+  return splash;
+}
+
+module.exports = createSplash;

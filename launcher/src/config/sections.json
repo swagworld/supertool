@@ -1,0 +1,77 @@
+{
+  "sections": [
+    {
+      "slug": "analyzing",
+      "name": "Analyzing",
+      "icon": "icon-magnifier",
+      "sub": [
+        { "slug": "binary", "name": "Binary Analysis" },
+        { "slug": "strings", "name": "String Extraction" },
+        { "slug": "pe", "name": "PE Inspection" },
+        { "slug": "signatures", "name": "Signatures" },
+        { "slug": "system", "name": "System Info" }
+      ]
+    },
+    {
+      "slug": "debugging",
+      "name": "Debugging",
+      "icon": "icon-target",
+      "sub": [
+        { "slug": "debuggers", "name": "Debuggers" },
+        { "slug": "process", "name": "Process Inspection" },
+        { "slug": "memory", "name": "Memory Analysis" }
+      ]
+    },
+    {
+      "slug": "unpacking",
+      "name": "Unpacking",
+      "icon": "icon-lock-open",
+      "sub": [
+        { "slug": "devirt", "name": "Devirtualization" },
+        { "slug": "unpack", "name": "Unpackers" },
+        { "slug": "hollows", "name": "Hollows Detection" }
+      ]
+    },
+    {
+      "slug": "protecting",
+      "name": "Protecting",
+      "icon": "icon-shield",
+      "sub": [
+        { "slug": "packers", "name": "Packers & Protectors" },
+        { "slug": "sdk", "name": "Protection SDKs" }
+      ]
+    },
+    {
+      "slug": "gaming",
+      "name": "Gaming",
+      "icon": "icon-game-controller",
+      "sub": [
+        { "slug": "dumpers", "name": "Offset Dumpers" },
+        { "slug": "training", "name": "ML Training" }
+      ]
+    },
+    {
+      "slug": "agents",
+      "name": "Agents",
+      "icon": "icon-ghost",
+      "sub": [
+        { "slug": "bridges", "name": "RE Bridges" },
+        { "slug": "scripts", "name": "Agent Scripts" }
+      ]
+    },
+    {
+      "slug": "ai",
+      "name": "AI",
+      "icon": "icon-bulb"
+    },
+    {
+      "slug": "docs",
+      "name": "Docs",
+      "icon": "icon-book-open",
+      "sub": [
+        { "slug": "playbook", "name": "Playbooks" },
+        { "slug": "prompts", "name": "Prompts" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "_comment": "The kit's wiring file for the tools REA delegates to. These values are authoritative: a stale machine-wide GHIDRA_INSTALL_DIR or an REA_ANALYSIS_PROVIDER left over from an earlier setup is the exact failure this file prevents. Every override of a different ambient value is logged to stderr. Edit these, restart the host, run rea_health.",
+  "JAVA_HOME": "C:\\Program Files\\Eclipse Adoptium\\jdk-25.0.5.10002-hotspot",
+  "GHIDRA_INSTALL_DIR": "E:\\ghidra\\ghidra_12.2_PUBLIC",
+  "REA_ANALYSIS_PROVIDER": "ghidra"
+}

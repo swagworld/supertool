@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: 'Segoe UI', monospace;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    .splash {
+      text-align: center;
+      animation: fadeIn 0.8s ease;
+    }
+    .splash svg {
+      filter: drop-shadow(0 0 30px rgba(0, 170, 255, 0.4));
+    }
+    .splash h1 {
+      color: #0af;
+      font-size: 28px;
+      font-weight: 300;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      margin-top: 20px;
+    }
+    .splash p {
+      color: #666;
+      font-size: 11px;
+      margin-top: 10px;
+      letter-spacing: 2px;
+    }
+    .loader {
+      width: 120px;
+      height: 2px;
+      background: #222;
+      margin: 25px auto 0;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .loader::after {
+      content: '';
+      display: block;
+      width: 40%;
+      height: 100%;
+      background: #0af;
+      border-radius: 2px;
+      animation: load 1.2s ease-in-out infinite;
+    }
+    @keyframes load {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <div class="splash">
+    <svg width="80" height="80" viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="45" fill="#0af" opacity="0.1" />
+      <circle cx="50" cy="50" r="38" fill="none" stroke="#0af" stroke-width="2" opacity="0.6" />
+      <text x="50" y="62" text-anchor="middle" fill="#0af" font-size="36" font-weight="bold" font-family="monospace">S</text>
+      <circle cx="50" cy="50" r="48" fill="none" stroke="#0af" stroke-width="1" stroke-dasharray="8 6" opacity="0.3">
+        <animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="4s" repeatCount="indefinite" />
+      </circle>
+    </svg>
+    <h1>Supertool</h1>
+    <p>Built by Olivia</p>
+    <div class="loader"></div>
+  </div>
+</body>
+</html>

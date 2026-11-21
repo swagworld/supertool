@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "channel": "stable",
+  "version": "1.1.0",
+  "package": {
+    "url": "https://github.com/olivia/supertool/releases/download/v1.1.0/supertool-1.1.0.zip",
+    "sha256": ""
+  },
+  "manifest": {
+    "url": "https://raw.githubusercontent.com/olivia/supertool/main/third_party/manifest.json",
+    "sha256": ""
+  },
+  "withdrawn": false,
+  "withdrawn_note": "",
+  "support": {
+    "discord": "https://discord.gg/ojailbreaks",
+    "docs": "https://github.com/olivia/supertool"
+  },
+  "notice": "Free as-is. No warranty, no support commitment, no liability for how a user employs it. The package contains no material for defeating the licensing of commercial software."
+}
