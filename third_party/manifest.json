@@ -13,19 +13,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
-   "verify": "fill in the sha256 of the release before shipping the installer"
-  },
-  {
-   "name": "REA source (duplicate)",
-   "url": "https://github.com/morluto/rea",
-   "repo": null,
-   "asset": null,
-   "dest": "tools\\rea-agents-src",
-   "license": "MIT",
-   "sha256": null,
-   "release": null,
-   "asset_url": null,
-   "fetched": true,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -39,6 +27,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -52,6 +41,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -65,6 +55,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -78,6 +69,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -91,6 +83,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -104,6 +97,7 @@
    "release": "v5.3.0",
    "asset_url": "https://github.com/upx/upx/releases/download/v5.3.0/upx-5.3.0-win64.zip",
    "fetched": true,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -117,6 +111,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -130,6 +125,7 @@
    "release": "v4.6.0",
    "asset_url": "https://github.com/VirusTotal/yara/releases/download/v4.6.0/yara-4.6.0-2443-win64.zip",
    "fetched": true,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -143,6 +139,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -156,6 +153,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -169,6 +167,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -182,6 +181,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -195,6 +195,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -208,6 +209,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -221,6 +223,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   },
   {
@@ -234,6 +237,7 @@
    "release": null,
    "asset_url": null,
    "fetched": false,
+   "fetch": true,
    "verify": "fill in the sha256 of the release before shipping the installer"
   }
  ]

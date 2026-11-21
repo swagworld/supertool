@@ -116,8 +116,9 @@ COMPONENTS = {
                 license="MIT", rule="redistributable, but it is someone else's product - depend on it", verdict=DEPEND,
                 note="use `npx rea-agents` instead of shipping 861 MB of their checkout"),
     "rea-agents-src": dict(name="REA source (duplicate)", url="https://github.com/morluto/rea",
-                           license="MIT", rule="duplicate of rea/", verdict=BLOCKER,
-                           note="delete it"),
+                           license="MIT", rule="matching source for the built copy in rea/",
+                           verdict=DEPEND, fetch=False, dest="rea-agents-src",
+                           note="vendored at 6.10.1 to match rea/ - not fetched, not shipped"),
     "launcher": dict(name="supertool launcher", url="",
                      license="first-party (MIT)", rule="your own code - pick a license", verdict=SHIP,
                      note="electron, react and the rest are MIT; ship their notices"),
@@ -324,17 +325,23 @@ def write_manifest(rows):
             continue
         meta = COMPONENTS.get(r["path"], {})
         old = previous.get(r["name"], {})
+        # dest defaults to tools/<folder>, but a component that lives at the
+        # root (the REA source next to the built copy) names its own, and a
+        # vendored component says fetch=False so the installer and the doctor
+        # both stop treating it as something still to download.
+        dest = meta.get("dest") or os.path.join("tools", os.path.basename(r["path"]))
         items.append({
             "name": r["name"],
             "url": r["url"],
             "repo": meta.get("repo"),
             "asset": meta.get("asset"),
-            "dest": os.path.join("tools", os.path.basename(r["path"])),
+            "dest": dest,
             "license": r["license"],
             "sha256": old.get("sha256"),
             "release": old.get("release"),
             "asset_url": old.get("asset_url"),
-            "fetched": old.get("fetched", False),
+            "fetched": old.get("fetched", bool(meta.get("fetch") is False)),
+            "fetch": meta.get("fetch", True),
             "verify": "fill in the sha256 of the release before shipping the installer",
         })
     with io.open(path, "w", encoding="utf-8", newline="\n") as fh:
