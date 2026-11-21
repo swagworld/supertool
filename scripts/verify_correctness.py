@@ -171,6 +171,35 @@ def build_crypto_blob():
     ])
 
 
+def build_entropy_blob():
+    """a byte histogram whose Shannon entropy is known exactly.
+
+    60% of the bytes are 0x00, 30% are 0xAA, 10% are spread over 16 distinct
+    values.  H = -(0.6 log2 0.6 + 0.3 log2 0.3 + 16 * 0.00625 log2 0.00625),
+    which this module computes rather than trusting a constant.
+    """
+    counts = {0x00: 6000, 0xAA: 3000}
+    for i in range(16):
+        counts[0x10 + i] = 62          # 16 * 62 = 992
+    counts[0xFF] = 8                   # pad to 10000
+    blob = bytearray()
+    for byte, count in sorted(counts.items()):
+        blob += bytes([byte]) * count
+    return bytes(blob)
+
+
+def shannon(data):
+    """the definition, computed here so the fixture owns its own truth"""
+    import math
+    if not data:
+        return 0.0
+    counts = {}
+    for byte in data:
+        counts[byte] = counts.get(byte, 0) + 1
+    total = len(data)
+    return -sum((c / total) * math.log2(c / total) for c in counts.values())
+
+
 def run_tool(script, target, extra=("--json",), timeout=180):
     cmd = [PYTHON, script, target] + list(extra)
     try:
@@ -288,6 +317,43 @@ def check_crypto(path):
     return out
 
 
+def check_entropy(path, blob):
+    """the tool's entropy against the entropy this script computed"""
+    want = shannon(blob)
+    out = []
+    data, err = run_tool(os.path.join(TOOLS, "entropy_map", "entropy_map.py"), path)
+    if data is None:
+        return [{"check": "entropy_map ran", "ok": False, "detail": err}]
+    got = data.get("overall_entropy")
+    out.append({"check": "entropy.value",
+                "ok": isinstance(got, (int, float)) and abs(got - want) <= 0.01,
+                "detail": "got %r, computed %r" % (got, round(want, 4))})
+    # a perfectly uniform byte histogram has entropy exactly 8.0, which is the
+    # strongest check there is for this tool: every bucket equally populated.
+    uniform = bytes(range(256)) * 39
+    uniform_path = path + ".uniform"
+    with open(uniform_path, "wb") as handle:
+        handle.write(uniform)
+    udata, uerr = run_tool(os.path.join(TOOLS, "entropy_map", "entropy_map.py"),
+                           uniform_path)
+    if udata is not None:
+        out.append({"check": "entropy.uniform_is_8",
+                    "ok": abs((udata.get("overall_entropy") or 0) - 8.0) <= 0.01,
+                    "detail": "got %r, want 8.0" % (udata.get("overall_entropy"),)})
+    else:
+        out.append({"check": "entropy.uniform_is_8", "ok": False, "detail": uerr})
+    try:
+        os.remove(uniform_path)
+    except OSError:
+        pass
+    return out
+    # a 10000-byte blob has exactly 10000 bytes of coverage
+    size = data.get("size")
+    out.append({"check": "entropy.size", "ok": size == len(blob),
+                "detail": "got %r want %r" % (size, len(blob))})
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="fixture-based correctness checks")
     ap.add_argument("--json", action="store_true", help="machine readable output")
@@ -297,16 +363,22 @@ def main():
     workdir = tempfile.mkdtemp(prefix="st_correct_")
     pe_path = os.path.join(workdir, "fixture.exe")
     crypto_path = os.path.join(workdir, "crypto_blob.bin")
+    entropy_path = os.path.join(workdir, "entropy_blob.bin")
     with open(pe_path, "wb") as fh:
         fh.write(build_pe())
     with open(crypto_path, "wb") as fh:
         fh.write(build_crypto_blob())
+    entropy_blob = build_entropy_blob()
+    with open(entropy_path, "wb") as fh:
+        fh.write(entropy_blob)
 
-    rows = check_pe(pe_path) + check_crypto(crypto_path)
+    rows = (check_pe(pe_path) + check_crypto(crypto_path) +
+            check_entropy(entropy_path, entropy_blob))
     failed = [r for r in rows if not r["ok"]]
 
     if args.json:
-        print(json.dumps({"fixtures": {"pe": pe_path, "crypto": crypto_path},
+        print(json.dumps({"fixtures": {"pe": pe_path, "crypto": crypto_path,
+                                       "entropy": entropy_path},
                           "rows": rows, "failed": len(failed)}, indent=1))
     else:
         print("fixtures: %s" % workdir)
@@ -318,7 +390,7 @@ def main():
         print("%d checks, %d failed" % (len(rows), len(failed)))
 
     if not args.keep:
-        for path in (pe_path, crypto_path):
+        for path in (pe_path, crypto_path, entropy_path):
             try:
                 os.remove(path)
             except OSError:

@@ -1,0 +1,36 @@
+#!/bin/sh
+# supertool pre-commit hook
+#
+# Install once:
+#   git config core.hooksPath scripts/git-hooks
+#
+# It runs the fast gate (~2 min): doctor, analyzers, correctness, MCP surface,
+# MCP full, package.  The slow analyzers (string_decrypt, report_gen,
+# auto_unpack, hash_lookup) are skipped here and belong in a full run:
+#
+#   python scripts/check_all.py
+#
+# Bypass with `git commit --no-verify` when the commit is a doc typo and the
+# gate has already passed in the same session.  Do not make that the habit.
+
+set -e
+
+PY="C:/Users/Example/AppData/Local/Programs/Python/Python311/python.exe"
+if [ ! -f "$PY" ]; then
+    PY="$(command -v python || command -v python3 || true)"
+fi
+if [ -z "$PY" ]; then
+    echo "pre-commit: no python found, skipping the gate" >&2
+    exit 0
+fi
+
+echo "pre-commit: running the fast gate (scripts/check_all.py --fast)"
+if "$PY" scripts/check_all.py --fast; then
+    echo "pre-commit: gate passed"
+    exit 0
+fi
+
+echo "" >&2
+echo "pre-commit: the gate failed.  Fix it, or commit with --no-verify if you" >&2
+echo "            are certain the tree is fine and the check is wrong." >&2
+exit 1

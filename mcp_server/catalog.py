@@ -221,6 +221,10 @@ USAGE = {
     "YARA": 'run("YARA", args="<rules.yar> <file>") - rules file comes first',
     "capa": 'run("capa", path, "--json") - or args="<file> -v" for verbose',
     "hollows_hunter": 'run("hollows_hunter", args="/pid <pid>") or args="/quiet" to scan all',
+    "UPX": 'run("UPX", path, "-l") to list, args="<file> -d -o <out>" to unpack',
+    "DIE": 'run("DIE", path) - diec.exe is the console build, die.exe is the GUI',
+    "FLOSS": 'run("FLOSS", path) - or args="<file> --only decoded"',
+    "pe-sieve": 'run("pe-sieve", args="/pid <pid>") - or args="<pid> /shellcode"',
 }
 
 

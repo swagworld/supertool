@@ -79,8 +79,10 @@ REA replaced and wired in; the known defects patched in the tree.
   PE, 1 text report, 1 plugin compiles, 18 correctly scoped out, 0 failures.
 - `scripts/verify_correctness.py`: fixture-based checks with ground truth the
   analyzer did not produce. A PE32+ built byte by byte (machine, sections,
-  entry point, timestamp, an ordinal import naming KERNEL32.dll) and a blob of
-  published crypto constants. 22 assertions. It found two real defects:
+  entry point, timestamp, an ordinal import naming KERNEL32.dll), a blob of
+  published crypto constants, and a byte histogram whose Shannon entropy this
+  script computes itself. 24 assertions across three analyzers. It found two
+  real defects:
   - `crypto_id`'s CRC-32 signature skipped `0x990951BA`, so it described a
     table that does not exist and never matched a real one.
   - `crypto_id` required all 256 bytes of the AES S-box, so a 32-byte head -
@@ -88,6 +90,23 @@ REA replaced and wired in; the known defects patched in the tree.
     unreported. A partial signature at MEDIUM confidence now catches it.
   Also caught a wrong PE32+ optional-header offset in the fixture itself,
   which is the point of owning the ground truth.
+- `scripts/verify_mcp_full.py`: drives every catalog entry through the MCP
+  `run()` tool and classifies it `ran` / `documented` / `mapped` / `dead`.
+  Only `dead` fails. Result: **ran 27, documented 54, mapped 9, dead 0** —
+  every one of the 90 entries is reachable by an agent.
+- `scripts/check_all.py`: one command, six gates, one exit code —
+  doctor, analyzers, correctness, MCP surface, MCP full, package.
+- Every catalog entry now carries a copy-pasteable `usage` string, taken from
+  the tool's own `--help`, and the 9 GUI bundles return the headless tool
+  that answers the same question instead of a dead-end refusal.
+- `requirements.txt` pins the six third-party imports with the tool each is
+  for. The three missing vendored components are installed: CyberChef 11.6.0,
+  ExtremeDumper 4.0.0.1, ImHex 1.38.1.
+- doctor fixes: `_has_installed_files` pruned a directory before scanning its
+  files (a fully installed x64dbg read as missing), and the manifest
+  destinations for dnSpy and pycdc pointed at `tools/` when both live under
+  `_hexp_inspect/tools/`.
+- `tools/doctor.py`: **49 ok / 0 warn / 0 fail** (was 40/8/2).
 
 **Measured:** `RATING.md` §5 — 70/100 → **84/100 (B+)**.
 

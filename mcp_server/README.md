@@ -69,6 +69,28 @@ name:
 | `vendor` | vendored console tool (DIE, capa, FLOSS, YARA, UPX, pe-sieve, hollows_hunter) | `<tool.exe> [path] [args]` |
 | `gui` | a bundle that needs a hand to launch (x64dbg, ImHex, NoVmp, Themida, VMProtect, System Informer, retoolkit, CyberChef, ExtremeDumper) | listed, refused with the path to the binary |
 
+Every entry also carries a **`usage`** string — a copy-pasteable invocation
+taken from the tool's own `--help`. Without it the catalog tells an agent that
+something exists and leaves it no way to call it, which is the difference
+between a listing and a tool.
+
+A GUI cannot be driven over the protocol, so `run()` on one returns a
+**`headless`** field naming the tool that answers the same question:
+
+| GUI | what to call instead |
+|---|---|
+| x64dbg | `run("anti_debug_lab", path)`, or `rea_open(path)` for disassembly |
+| ImHex | `run("sig_scan", path, "--pattern <bytes>")`, or `triage(path)` |
+| Themida / VMProtect / NoVmp | `packers(path)` then `packers(path, unpack=True)` |
+| ExtremeDumper | `run("memdump", path)`, or `analyze(kind="dotnet")` |
+| System Informer | `rea_call("capture_process_scenario", ...)` or `run("hollows_hunter")` |
+| CyberChef | `run("blobread", ...)`, or REA's `extract_artifact` |
+| retoolkit | the individual tools — `catalog("pe")` lists them |
+
+`scripts/verify_mcp_full.py` drives all 90 through `run()` and classifies each
+as `ran`, `documented`, `mapped` or `dead`. `dead` is the failure it exists to
+prevent. Current result: **ran 27, documented 54, mapped 9, dead 0**.
+
 Job tags: `pe`, `dotnet`, `unpack`, `debug`, `dump`, `yara`, `crypto`,
 `frida`, `game`, `kernel`, `shellcode`, `obfuscation`, `strings`, `report`.
 
