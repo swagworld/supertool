@@ -443,6 +443,8 @@ def verify(zip_path, outdir):
         "supertool/mcp_server/README.md",
         "supertool/scripts/mcp_wire.py",
         "supertool/scripts/verify_mcp.py",
+        "supertool/scripts/verify_analyzers.py",
+        "supertool/scripts/verify_correctness.py",
         "supertool/VENDOR.md",
         "supertool/tools/doctor.py",
         "supertool/tools/fetch_third_party.py",

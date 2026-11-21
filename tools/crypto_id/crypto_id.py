@@ -117,8 +117,13 @@ BLOWFISH_S0_PARTIAL = struct.pack('>4I', 0xD1310BA6, 0x98DFB5AC, 0x2FFD72DB, 0xD
 TWOFISH_MDS0_PARTIAL = struct.pack('<4I', 0xBCBC3275, 0xECEC21F3, 0x202043C6, 0xB3B3C9F4)
 
 # ─── CRC32 ─────────────────────────────────────────────────────────
-CRC32_TABLE_PARTIAL = struct.pack('<4I', 0x00000000, 0x77073096, 0xEE0E612C, 0x076DC419)
-CRC32_TABLE_PARTIAL_REV = struct.pack('>4I', 0x00000000, 0x77073096, 0xEE0E612C, 0x076DC419)
+# The published CRC-32 table opens 0x00000000, 0x77073096, 0xEE0E612C,
+# 0x990951BA, 0x076DC419.  The previous "partial" dropped 0x990951BA, so the
+# signature matched a table that does not exist and never matched a real one.
+CRC32_TABLE_PARTIAL = struct.pack('<5I', 0x00000000, 0x77073096, 0xEE0E612C,
+                                  0x990951BA, 0x076DC419)
+CRC32_TABLE_PARTIAL_REV = struct.pack('>5I', 0x00000000, 0x77073096, 0xEE0E612C,
+                                      0x990951BA, 0x076DC419)
 
 # ─── RC4 ───────────────────────────────────────────────────────────
 # RC4 doesn't use constants — detected by key schedule pattern (sequential 0-255 init)
@@ -162,7 +167,13 @@ BASE64URL_ALPHABET = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01234
 SIGNATURES = [
     # (name, algorithm, constants, min_match_bytes, confidence, notes)
     ('AES S-box', 'AES', AES_SBOX, 256, 'HIGH', 'Full 256-byte AES forward substitution box'),
+    # A 32-byte head of the S-box is what survives in obfuscated and optimised
+    # builds; requiring all 256 meant a real AES table went unreported.
+    ('AES S-box (partial)', 'AES', AES_SBOX[:32], 32, 'MEDIUM',
+     'AES forward S-box opening 32 bytes'),
     ('AES inverse S-box', 'AES', AES_INV_SBOX, 256, 'HIGH', 'Full 256-byte AES inverse substitution box'),
+    ('AES inverse S-box (partial)', 'AES', AES_INV_SBOX[:32], 32, 'MEDIUM',
+     'AES inverse S-box opening 32 bytes'),
     ('AES Rcon', 'AES', AES_RCON, 10, 'MEDIUM', 'AES round constants'),
     ('AES Te0 table', 'AES', AES_TE0_PARTIAL, 16, 'HIGH', 'AES encryption lookup table (T-table implementation)'),
     ('AES Td0 table', 'AES', AES_TD0_PARTIAL, 16, 'HIGH', 'AES decryption lookup table (T-table implementation)'),

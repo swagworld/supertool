@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""verify_correctness.py - fixtures with known answers, not smoke tests.
+
+`verify_analyzers.py` answers "does it run and return something real".  This
+answers "is the answer right", which needs ground truth the analyzer did not
+produce.  The only trustworthy source of ground truth here is a file built
+byte by byte by this script: every field is known because it was written,
+not because some other parser agreed with the tool under test.
+
+Two fixtures:
+
+  pe        a PE32+ executable with a fixed machine type, two sections, one
+            import descriptor naming KERNEL32.dll, a known entry point and a
+            known timestamp.  `pe_analyze` must report those exact values.
+  crypto    a blob containing published algorithm constants - the AES S-box
+            opening bytes, the SHA-256 round constants and IV, the ChaCha20
+            sigma, the MD5 IV, the CRC32 table - each written once as bytes.
+            `crypto_id` must name the algorithm.
+
+A check that fails here is a real defect: either the analyzer is wrong or the
+fixture is.  Both are worth knowing, and the fixture is readable struct
+packing rather than a captured binary nobody can audit.
+
+    python scripts\\verify_correctness.py
+    python scripts\\verify_correctness.py --json
+    python scripts\\verify_correctness.py --keep     # leave the fixtures on disk
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+TOOLS = os.path.join(ROOT, "tools")
+PY_PINNED = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+PYTHON = PY_PINNED if os.path.isfile(PY_PINNED) else sys.executable
+
+# ---- the values the PE fixture is built around ---------------------------
+FIX_MACHINE = 0x8664          # AMD64
+FIX_SECTIONS = 2
+FIX_TIMESTAMP = 0x11223344
+FIX_ENTRY = 0x1000
+FIX_IMAGE_BASE = 0x140000000
+FIX_SUBSYSTEM = 3             # CONSOLE
+FIX_IMPORT_DLL = b"KERNEL32.dll"
+
+FILE_ALIGN = 0x200
+SECT_ALIGN = 0x1000
+
+
+def _align(value, alignment):
+    return (value + alignment - 1) // alignment * alignment
+
+
+def build_pe():
+    """a minimal but structurally valid PE32+ where every field is known"""
+    dos = bytearray(0x40)
+    dos[0:2] = b"MZ"
+    struct.pack_into("<I", dos, 0x3C, 0x40)            # e_lfanew -> PE header
+
+    coff = struct.pack(
+        "<HHIIIHH",
+        FIX_MACHINE, FIX_SECTIONS, FIX_TIMESTAMP, 0, 0,
+        0xF0,                                          # SizeOfOptionalHeader
+        0x0022,                                        # EXECUTABLE | LARGE_ADDRESS_AWARE
+    )
+
+    opt_size = 0xF0
+    sect_table_rva = 0x40 + 4 + 20 + opt_size
+    size_of_headers = _align(sect_table_rva + 40 * FIX_SECTIONS, FILE_ALIGN)
+
+    text_raw = size_of_headers
+    text_raw_size = FILE_ALIGN
+    rdata_raw = text_raw + text_raw_size
+    rdata_raw_size = FILE_ALIGN
+
+    text_rva, rdata_rva = 0x1000, 0x2000
+
+    opt = bytearray(opt_size)
+    # PE32+ optional header: no BaseOfData, so everything from ImageBase on is
+    # four bytes earlier than the PE32 layout.  Getting this wrong produces a
+    # file that still says "MZ...PE" and still parses - it just reports
+    # nonsense, which is exactly what this fixture exists to catch.
+    struct.pack_into("<H", opt, 0x00, 0x20B)           # Magic = PE32+
+    opt[0x02] = 1                                      # linker major
+    struct.pack_into("<I", opt, 0x04, text_raw_size)            # SizeOfCode
+    struct.pack_into("<I", opt, 0x08, rdata_raw_size)           # SizeOfInitializedData
+    struct.pack_into("<I", opt, 0x10, FIX_ENTRY)                # AddressOfEntryPoint
+    struct.pack_into("<I", opt, 0x14, text_rva)                 # BaseOfCode
+    struct.pack_into("<Q", opt, 0x18, FIX_IMAGE_BASE)           # ImageBase
+    struct.pack_into("<I", opt, 0x20, SECT_ALIGN)               # SectionAlignment
+    struct.pack_into("<I", opt, 0x24, FILE_ALIGN)               # FileAlignment
+    struct.pack_into("<H", opt, 0x28, 6)                        # OS version major
+    struct.pack_into("<H", opt, 0x2C, 1)                        # image version major
+    struct.pack_into("<H", opt, 0x30, 5)                        # subsystem version
+    struct.pack_into("<I", opt, 0x38, 0x4000)                   # SizeOfImage
+    struct.pack_into("<I", opt, 0x3C, size_of_headers)          # SizeOfHeaders
+    struct.pack_into("<H", opt, 0x44, FIX_SUBSYSTEM)            # Subsystem
+    struct.pack_into("<H", opt, 0x46, 0x8160)                   # DllCharacteristics
+    struct.pack_into("<Q", opt, 0x48, 0x100000)                 # stack reserve
+    struct.pack_into("<Q", opt, 0x50, 0x1000)                   # stack commit
+    struct.pack_into("<Q", opt, 0x58, 0x100000)                 # heap reserve
+    struct.pack_into("<Q", opt, 0x60, 0x1000)                   # heap commit
+    struct.pack_into("<I", opt, 0x6C, 16)                       # NumberOfRvaAndSizes
+    struct.pack_into("<II", opt, 0x70 + 8, rdata_rva, 40)       # dir[1] = import
+
+    def section(name, vsize, vaddr, rawsize, rawptr, characteristics):
+        return struct.pack("<8sIIIIIIHHI", name, vsize, vaddr, rawsize, rawptr,
+                           0, 0, 0, 0, characteristics)
+
+    head = bytearray()
+    head += dos
+    head += b"PE\x00\x00"
+    head += coff
+    head += opt
+    head += section(b".text", 0x100, text_rva, text_raw_size, text_raw, 0x60000020)
+    head += section(b".rdata", 0x300, rdata_rva, rdata_raw_size, rdata_raw, 0x40000040)
+    head += b"\x00" * (size_of_headers - len(head))
+
+    text = bytearray(text_raw_size)
+    text[0:6] = b"\xE8\x00\x00\x00\x00\xC3"             # call +0 ; ret
+
+    rdata = bytearray(rdata_raw_size)
+    name_rva = rdata_rva + 0x100
+    ilt_rva = rdata_rva + 0x80
+    iat_rva = rdata_rva + 0xA0
+    struct.pack_into("<IIIII", rdata, 0x00, ilt_rva, 0, 0, name_rva, iat_rva)
+    # import by ordinal: the top bit set means the low 16 bits are the ordinal,
+    # so pefile needs no hint/name entry to resolve it.  A made-up RVA here
+    # makes pefile abandon the whole import table.
+    ordinal_thunk = 0x8000000000000001
+    struct.pack_into("<Q", rdata, 0x80, ordinal_thunk)
+    struct.pack_into("<Q", rdata, 0x88, 0)
+    struct.pack_into("<Q", rdata, 0xA0, ordinal_thunk)
+    struct.pack_into("<Q", rdata, 0xA8, 0)
+    rdata[0x100:0x100 + len(FIX_IMPORT_DLL) + 1] = FIX_IMPORT_DLL + b"\x00"
+
+    return bytes(head + text + rdata)
+
+
+# ---- published constants, written as bytes so the fixture owns them ------
+AES_SBOX = bytes([
+    0x63, 0x7C, 0x77, 0x7B, 0xF2, 0x6B, 0x6F, 0xC5,
+    0x30, 0x01, 0x67, 0x2B, 0xFE, 0xD7, 0xAB, 0x76,
+    0xCA, 0x82, 0xC9, 0x7D, 0xFA, 0x59, 0x47, 0xF0,
+    0xAD, 0xD4, 0xA2, 0xAF, 0x9C, 0xA4, 0x72, 0xC0,
+])
+SHA256_K = struct.pack("<8I", 0x428A2F98, 0x71374491, 0xB5C0FBCF, 0xE9B5DBA5,
+                       0x3956C25B, 0x59F111F1, 0x923F82A4, 0xAB1C5ED5)
+SHA256_IV = struct.pack(">8I", 0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
+                        0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19)
+CHACHA_SIGMA = b"expand 32-byte k"
+MD5_IV = struct.pack("<4I", 0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476)
+CRC32_TABLE = struct.pack("<8I", 0x77073096, 0xEE0E612C, 0x990951BA, 0x076DC419,
+                          0x706AF48F, 0xE963A535, 0x9E6495A3, 0x0EDB8832)
+
+
+def build_crypto_blob():
+    """each constant once, separated by filler so nothing lines up by luck"""
+    return b"".join([
+        b"\x00" * 64, AES_SBOX, b"\x90" * 48, SHA256_K, b"\x00" * 32,
+        SHA256_IV, b"\xCC" * 40, CHACHA_SIGMA, b"\x11" * 24, MD5_IV,
+        b"\x00" * 56, CRC32_TABLE, b"\x00" * 64,
+    ])
+
+
+def run_tool(script, target, extra=("--json",), timeout=180):
+    cmd = [PYTHON, script, target] + list(extra)
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
+                           timeout=timeout, cwd=ROOT, stdin=subprocess.DEVNULL,
+                           encoding="utf-8")
+    except subprocess.TimeoutExpired:
+        return None, "timeout"
+    out = p.stdout or ""
+    if out.strip().startswith("{"):
+        try:
+            return json.loads(out), ""
+        except Exception as exc:
+            return None, "bad json: %r" % (exc,)
+    return None, (out or p.stderr or "").strip()[:200]
+
+
+def check_pe(path):
+    """every assertion comes from a value this script packed"""
+    data, err = run_tool(os.path.join(TOOLS, "pe_analyze", "pe_analyze.py"), path)
+    if data is None:
+        return [{"check": "pe_analyze ran", "ok": False, "detail": err}]
+
+    blob = open(path, "rb").read()
+    checks = [
+        ("machine", data.get("machine"), "AMD64"),
+        ("is_64", data.get("is_64"), True),
+        ("num_sections", data.get("num_sections"), FIX_SECTIONS),
+        ("timestamp", data.get("timestamp"), FIX_TIMESTAMP),
+        ("entry_point", data.get("entry_point"), FIX_ENTRY),
+        ("image_base", data.get("image_base"), FIX_IMAGE_BASE),
+        ("size", data.get("size"), len(blob)),
+        ("sha256", (data.get("hashes") or {}).get("sha256"),
+         hashlib.sha256(blob).hexdigest()),
+        ("md5", (data.get("hashes") or {}).get("md5"),
+         hashlib.md5(blob).hexdigest()),
+    ]
+
+    out = []
+    for name, got, want in checks:
+        out.append({"check": "pe." + name, "ok": got == want,
+                    "detail": "got %r, want %r" % (got, want)})
+
+    # subsystem comes back as a name, not the raw number
+    sub = data.get("subsystem")
+    ok_sub = sub in (FIX_SUBSYSTEM, "CONSOLE", "Windows CUI", "windows_cui")
+    out.append({"check": "pe.subsystem", "ok": ok_sub,
+                "detail": "got %r, want CONSOLE/%d" % (sub, FIX_SUBSYSTEM)})
+
+    # section names and their RVAs, in order
+    sections = data.get("sections") or []
+    names = [str(s.get("name", "")).strip("\x00") for s in sections]
+    out.append({"check": "pe.sections", "ok": names == [".text", ".rdata"],
+                "detail": "got %r" % (names,)})
+    if len(sections) == 2:
+        out.append({"check": "pe.section_rvas",
+                    "ok": sections[0].get("vaddr") == 0x1000 and
+                          sections[1].get("vaddr") == 0x2000,
+                    "detail": "got %r" % ([s.get("vaddr") for s in sections],)})
+
+    # the import table the fixture wrote by hand
+    imports = data.get("imports") or []
+    dlls = []
+    for item in imports:
+        if isinstance(item, dict):
+            dlls.append(str(item.get("dll") or item.get("name") or ""))
+        else:
+            dlls.append(str(item))
+    joined = " ".join(dlls).upper()
+    out.append({"check": "pe.imports", "ok": "KERNEL32" in joined,
+                "detail": "got %r" % (dlls,)})
+
+    # the fixture is not packed, so entropy must be modest and it must not be
+    # reported as .NET
+    ent = data.get("file_entropy")
+    out.append({"check": "pe.entropy_sane",
+                "ok": isinstance(ent, (int, float)) and ent < 7.0,
+                "detail": "got %r" % (ent,)})
+    out.append({"check": "pe.not_dotnet", "ok": data.get("is_dotnet") is False,
+                "detail": "got %r" % (data.get("is_dotnet"),)})
+    return out
+
+
+def check_crypto(path):
+    data, err = run_tool(os.path.join(TOOLS, "crypto_id", "crypto_id.py"), path)
+    if data is None:
+        return [{"check": "crypto_id ran", "ok": False, "detail": err}]
+
+    blob = open(path, "rb").read()
+    out = [
+        {"check": "crypto.sha256", "ok": data.get("sha256") == hashlib.sha256(blob).hexdigest(),
+         "detail": "got %r" % (data.get("sha256"),)},
+        {"check": "crypto.size", "ok": data.get("size") == len(blob),
+         "detail": "got %r want %r" % (data.get("size"), len(blob))},
+    ]
+
+    # everything the fixture planted, in whatever shape the tool reports it
+    findings = data.get("findings") or []
+    algorithms = data.get("algorithms") or {}
+    blob_text = (json.dumps(findings) + json.dumps(algorithms)).upper()
+
+    planted = {
+        "AES": ("AES",),
+        "SHA-256": ("SHA-256", "SHA256", "SHA-2"),
+        "ChaCha20": ("CHACHA",),
+        "MD5": ("MD5",),
+        "CRC32": ("CRC32", "CRC-32"),
+    }
+    for label, needles in planted.items():
+        out.append({"check": "crypto.%s found" % label,
+                    "ok": any(n in blob_text for n in needles),
+                    "detail": "planted %s, tool said %r" % (
+                        label,
+                        [f.get("algorithm") or f.get("name") for f in findings][:6])})
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description="fixture-based correctness checks")
+    ap.add_argument("--json", action="store_true", help="machine readable output")
+    ap.add_argument("--keep", action="store_true", help="keep the fixtures on disk")
+    args = ap.parse_args()
+
+    workdir = tempfile.mkdtemp(prefix="st_correct_")
+    pe_path = os.path.join(workdir, "fixture.exe")
+    crypto_path = os.path.join(workdir, "crypto_blob.bin")
+    with open(pe_path, "wb") as fh:
+        fh.write(build_pe())
+    with open(crypto_path, "wb") as fh:
+        fh.write(build_crypto_blob())
+
+    rows = check_pe(pe_path) + check_crypto(crypto_path)
+    failed = [r for r in rows if not r["ok"]]
+
+    if args.json:
+        print(json.dumps({"fixtures": {"pe": pe_path, "crypto": crypto_path},
+                          "rows": rows, "failed": len(failed)}, indent=1))
+    else:
+        print("fixtures: %s" % workdir)
+        print()
+        for r in rows:
+            print("  [%s] %-26s %s" % ("ok" if r["ok"] else "FAIL",
+                                       r["check"], r["detail"]))
+        print()
+        print("%d checks, %d failed" % (len(rows), len(failed)))
+
+    if not args.keep:
+        for path in (pe_path, crypto_path):
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+        try:
+            os.rmdir(workdir)
+        except OSError:
+            pass
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

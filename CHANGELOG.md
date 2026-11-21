@@ -77,6 +77,17 @@ REA replaced and wired in; the known defects patched in the tree.
   classifies why one cannot be run unattended (`args`, `live`, `query`,
   `plugin`) instead of counting it as a pass. 12 produce valid JSON on a real
   PE, 1 text report, 1 plugin compiles, 18 correctly scoped out, 0 failures.
+- `scripts/verify_correctness.py`: fixture-based checks with ground truth the
+  analyzer did not produce. A PE32+ built byte by byte (machine, sections,
+  entry point, timestamp, an ordinal import naming KERNEL32.dll) and a blob of
+  published crypto constants. 22 assertions. It found two real defects:
+  - `crypto_id`'s CRC-32 signature skipped `0x990951BA`, so it described a
+    table that does not exist and never matched a real one.
+  - `crypto_id` required all 256 bytes of the AES S-box, so a 32-byte head -
+    what actually survives in optimised and obfuscated builds - went
+    unreported. A partial signature at MEDIUM confidence now catches it.
+  Also caught a wrong PE32+ optional-header offset in the fixture itself,
+  which is the point of owning the ground truth.
 
 **Measured:** `RATING.md` §5 — 70/100 → **84/100 (B+)**.
 
