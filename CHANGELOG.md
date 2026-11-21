@@ -78,11 +78,14 @@ REA replaced and wired in; the known defects patched in the tree.
   `plugin`) instead of counting it as a pass. 12 produce valid JSON on a real
   PE, 1 text report, 1 plugin compiles, 18 correctly scoped out, 0 failures.
 - `scripts/verify_correctness.py`: fixture-based checks with ground truth the
-  analyzer did not produce. A PE32+ built byte by byte (machine, sections,
-  entry point, timestamp, an ordinal import naming KERNEL32.dll), a blob of
-  published crypto constants, and a byte histogram whose Shannon entropy this
-  script computes itself. 24 assertions across three analyzers. It found two
-  real defects:
+  analyzer did not produce. **38 assertions across 9 tools**: a PE32+ built
+  byte by byte, a blob of published crypto constants, a byte histogram whose
+  Shannon entropy this script computes itself, a byte pattern planted at a
+  known offset for `sig_scan` (exact, wildcard, and a pattern that must not
+  match), a two-file diff with a known changed byte for `patch_builder`
+  (including the identical-inputs case, which must produce no patcher), plus
+  `bindiff_lite`, `shellcode_lab`, `blobread` and `anti_debug_lab`. It found
+  two real defects:
   - `crypto_id`'s CRC-32 signature skipped `0x990951BA`, so it described a
     table that does not exist and never matched a real one.
   - `crypto_id` required all 256 bytes of the AES S-box, so a 32-byte head -

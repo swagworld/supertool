@@ -319,6 +319,67 @@ def check_crypto(path):
     return out
 
 
+def check_patch_builder(workdir):
+    """two files differing by known bytes; the patcher must name those bytes"""
+    original = bytearray(b"\x90" * 4096)
+    patched = bytearray(original)
+    # NOP out at 0x100 (0x90 -> 0xCC x2 won't be a real patch, so use a change)
+    original[0x100:0x104] = b"\xE8\x01\x02\x03\x04"
+    patched[0x100:0x104] = b"\x90\x90\x90\x90"
+    orig_path = os.path.join(workdir, "patch_original.bin")
+    pat_path = os.path.join(workdir, "patch_patched.bin")
+    out_path = os.path.join(workdir, "patcher")
+    with open(orig_path, "wb") as fh:
+        fh.write(original)
+    with open(pat_path, "wb") as fh:
+        fh.write(patched)
+
+    script = os.path.join(TOOLS, "patch_builder", "patch_builder.py")
+    cmd = [PYTHON, script, orig_path, pat_path, "--output", out_path, "--json"]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, errors="replace",
+                              encoding="utf-8", timeout=180, cwd=ROOT,
+                              stdin=subprocess.DEVNULL)
+    except Exception as exc:
+        return [{"check": "patch_builder ran", "ok": False, "detail": repr(exc)}]
+
+    blobs = [proc.stdout or "", proc.stderr or ""]
+    for candidate in (out_path + ".py", out_path + ".bat", out_path):
+        if os.path.isfile(candidate):
+            blobs.append(open(candidate, "rb").read().decode("utf-8", "replace"))
+    text = "\n".join(blobs).upper()
+
+    out = [{"check": "patch_builder ran", "ok": proc.returncode == 0,
+            "detail": "rc=%s" % proc.returncode}]
+    if proc.returncode != 0:
+        return out
+
+    # the changed bytes and the offset both have to appear somewhere in the
+    # generated patcher - that is the whole contract of the tool
+    out.append({"check": "patch_builder.finds_change",
+                "ok": "90909090" in text.replace(" ", ""),
+                "detail": "patch bytes 90 90 90 90 %s in the output" % (
+                    "found" if "90909090" in text.replace(" ", "") else "MISSING")})
+    out.append({"check": "patch_builder.finds_offset",
+                "ok": any(tok in text for tok in ("100", "0X100", "256")),
+                "detail": "offset 0x100 referenced by the patcher"})
+    # identical files must produce no patch at all
+    same_out = os.path.join(workdir, "patcher_same")
+    proc2 = subprocess.run([PYTHON, script, orig_path, orig_path,
+                            "--output", same_out, "--json"],
+                           capture_output=True, text=True, errors="replace",
+                           encoding="utf-8", timeout=180, cwd=ROOT,
+                           stdin=subprocess.DEVNULL)
+    produced = [p for p in (same_out, same_out + ".py", same_out + ".bat")
+                if os.path.isfile(p)]
+    same_text = ((proc2.stdout or "") + (proc2.stderr or "")).lower()
+    out.append({"check": "patch_builder.identical_is_empty",
+                "ok": not produced,
+                "detail": "identical inputs produced %r" % (
+                    [os.path.basename(p) for p in produced] or "nothing",)})
+    return out
+
+
 def check_entropy(path, blob):
     """the tool's entropy against the entropy this script computed"""
     want = shannon(blob)
@@ -348,7 +409,6 @@ def check_entropy(path, blob):
         os.remove(uniform_path)
     except OSError:
         pass
-    return out
     # a 10000-byte blob has exactly 10000 bytes of coverage
     size = data.get("size")
     out.append({"check": "entropy.size", "ok": size == len(blob),
@@ -356,9 +416,61 @@ def check_entropy(path, blob):
     return out
 
 
-def check_sig_scan(path):
-    """a pattern planted at a known offset must be found at that offset"""
-    blob = bytearray(b"\x00" * 64)
+def _sig_offsets(data):
+    """pull every matched offset out of sig_scan's JSON, whatever the shape"""
+    if not isinstance(data, dict):
+        return []
+    found = []
+    results = data.get("results") or data.get("matches") or []
+    for item in results:
+        if not isinstance(item, dict):
+            if isinstance(item, int):
+                found.append(item)
+            continue
+        if "offsets" in item:
+            for hit in item.get("offsets") or []:
+                if isinstance(hit, dict) and "offset" in hit:
+                    found.append(hit["offset"])
+        elif "offset" in item:
+            found.append(item["offset"])
+    return found
+
+
+def check_sig_scan(workdir):
+    """a byte pattern planted at a known offset, plus a wildcard variant"""
+    blob = bytearray(b"\x00" * 4096)
+    marker = b"\xDE\xAD\xBE\xEF\x11\x22\x33\x44"
+    offset = 0x500
+    blob[offset:offset + len(marker)] = marker
+    path = os.path.join(workdir, "scan_target.bin")
+    with open(path, "wb") as fh:
+        fh.write(blob)
+
+    script = os.path.join(TOOLS, "sig_scan", "sig_scan.py")
+    out = []
+
+    data, err = run_tool(script, path, ("DE AD BE EF 11 22 33 44", "--json"))
+    if data is None:
+        return [{"check": "sig_scan ran", "ok": False, "detail": err}]
+    found = _sig_offsets(data)
+    out.append({"check": "sig_scan.exact_offset", "ok": found == [offset],
+                "detail": "planted at 0x%X, tool found %r" % (offset, found[:5])})
+
+    data, err = run_tool(script, path, ("DE AD ?? ?? 11 22 33 44", "--json"))
+    if data is None:
+        out.append({"check": "sig_scan.wildcard", "ok": False, "detail": err})
+        return out
+    found = _sig_offsets(data)
+    out.append({"check": "sig_scan.wildcard", "ok": found == [offset],
+                "detail": "wildcard pattern, found %r" % (found[:5],)})
+
+    # a pattern that is not there must find nothing, not everything
+    data, _ = run_tool(script, path, ("CA FE BA BE DE AD F0 0D", "--json"))
+    if data is not None:
+        found = _sig_offsets(data)
+        out.append({"check": "sig_scan.no_false_positive", "ok": found == [],
+                    "detail": "absent pattern returned %r" % (found[:5],)})
+    return out
     pattern = bytes.fromhex("deadbeef9090")
     blob[0x20:0x20 + len(pattern)] = pattern
     target = path + ".sigscan"
@@ -477,7 +589,8 @@ def main():
 
     rows = (check_pe(pe_path) + check_crypto(crypto_path) +
             check_entropy(entropy_path, entropy_blob) +
-            check_sig_scan(entropy_path) + check_bindiff(entropy_path) +
+            check_sig_scan(workdir) + check_patch_builder(workdir) +
+            check_bindiff(entropy_path) +
             check_shellcode(entropy_path) + check_blobread(entropy_path) +
             check_anti_debug(pe_path))
     failed = [r for r in rows if not r["ok"]]

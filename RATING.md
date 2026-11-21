@@ -419,10 +419,11 @@ check_all.py            6/6 gates passed (full, including the slow analyzers)
 
 The ten points left are not polish, they are the four things still true:
 
-1. **Correctness fixtures cover 3 of 90 entries.** `pe_analyze`, `crypto_id`,
-   `entropy_map` have planted ground truth. The other 87 are proven to *run*
-   and to be *reachable*, not to be *right*. That is the largest honest gap
-   and it is a per-tool job, not a switch.
+1. **Correctness fixtures cover 9 of 90 entries.** `pe_analyze`, `crypto_id`,
+   `entropy_map`, `sig_scan`, `patch_builder`, `bindiff_lite`,
+   `shellcode_lab`, `blobread` and `anti_debug_lab` have planted ground truth.
+   The other 81 are proven to *run* and to be *reachable*, not to be *right*.
+   That is the largest honest gap and it is a per-tool job, not a switch.
 2. **Cold start.** 267 s for the first `rea_open`. Correct, and a wall.
 3. **Context budget.** 174 REA schemas is 10-15k tokens. A dial, not a fix.
 4. **No CI.** The gate is a local script and a local hook. Nothing runs it on
