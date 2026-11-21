@@ -72,8 +72,9 @@ By hand:
 | Codex CLI | the `mcp_servers` block in `~/.codex/config.toml` |
 | LM Studio | `~/.lmstudio/mcp.json` |
 
-`mcp_wire.py --write` handles the JSON ones and prints a paste-in block for
-Codex (TOML) and OpenCode (JSONC) rather than rewriting a commented config.
+`mcp_wire.py --write` handles every JSON host, including OpenCode (V2 shape
+under `mcp.servers`, comment-tolerant) and prints a paste-in block for Codex,
+which is TOML.
 
 Remote use: `server.py --http 8737` serves streamable HTTP. Add OAuth in
 front of it for anything that is not localhost.

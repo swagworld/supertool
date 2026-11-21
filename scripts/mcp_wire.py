@@ -20,6 +20,7 @@ editor config gets broken.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -52,12 +53,56 @@ JSON_HOSTS = {
                  os.path.join(HOME, ".codeium", "windsurf", "mcp_config.json")),
     "claude_desktop": ("Claude Desktop (claude_desktop_config.json)",
                        os.path.join(APPDATA, "Claude", "claude_desktop_config.json")),
+    # OpenCode V2 keeps servers under mcp.servers, not directly under mcp, and
+    # a local server is one command array rather than command + args.
+    "opencode": ("OpenCode (~/.config/opencode/opencode.jsonc)",
+                 os.path.join(HOME, ".config", "opencode", "opencode.jsonc")),
 }
 
 SNIPPETS = {
     "codex": os.path.join(HOME, ".codex", "config.toml"),
-    "opencode": os.path.join(HOME, ".config", "opencode", "opencode.jsonc"),
 }
+
+
+def strip_jsonc(text):
+    """drop // and /* */ comments and trailing commas, leaving strings alone.
+
+    OpenCode's file is .jsonc and a user may well have commented it.  A JSON
+    parse of a commented file throws, and the rule is: never rewrite a config
+    you cannot read - so strip the comments instead of giving up on the file.
+    """
+    out, i, n = [], 0, len(text)
+    in_string = False
+    escaped = False
+    while i < n:
+        ch = text[i]
+        if in_string:
+            out.append(ch)
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            i += 1
+            continue
+        if ch == '"':
+            in_string = True
+            out.append(ch)
+            i += 1
+            continue
+        if text.startswith("//", i):
+            while i < n and text[i] not in "\r\n":
+                i += 1
+            continue
+        if text.startswith("/*", i):
+            end = text.find("*/", i + 2)
+            i = n if end < 0 else end + 2
+            continue
+        out.append(ch)
+        i += 1
+    cleaned = "".join(out)
+    return re.sub(r",(\s*[}\]])", r"\1", cleaned)
 
 
 def python_exe():
@@ -90,13 +135,26 @@ def build():
     }
 
 
-def merge(path, block):
+def opencode_entry(block):
+    """the same server, in the shape OpenCode V2 expects"""
+    entry = block["mcpServers"]["supertool"]
+    return {
+        "type": "local",
+        "command": [entry["command"]] + list(entry.get("args") or []),
+        "cwd": ROOT,
+        "environment": dict(entry.get("env") or {}),
+    }
+
+
+def merge(path, block, shape="mcpServers"):
     """add or replace the supertool entry, keep everything else, back up first"""
     data = {}
+    jsonc = path.endswith(".jsonc")
     if os.path.isfile(path):
         try:
             with open(path, "r", encoding="utf-8-sig") as fh:
-                data = json.load(fh)
+                raw = fh.read()
+            data = json.loads(strip_jsonc(raw) if jsonc else raw)
         except Exception as exc:
             return "SKIPPED (not readable as JSON: %r)" % (exc,)
         if not isinstance(data, dict):
@@ -104,12 +162,26 @@ def merge(path, block):
         backup = path + ".supertool-backup"
         if not os.path.isfile(backup):
             shutil.copy2(path, backup)
-    servers = data.get("mcpServers")
-    if not isinstance(servers, dict):
-        servers = {}
-    before = "supertool" in servers
-    servers.update(block["mcpServers"])
-    data["mcpServers"] = servers
+
+    if shape == "opencode":
+        mcp = data.get("mcp")
+        if not isinstance(mcp, dict):
+            mcp = {}
+        servers = mcp.get("servers")
+        if not isinstance(servers, dict):
+            servers = {}
+        before = "supertool" in servers
+        servers["supertool"] = opencode_entry(block)
+        mcp["servers"] = servers
+        data["mcp"] = mcp
+    else:
+        servers = data.get("mcpServers")
+        if not isinstance(servers, dict):
+            servers = {}
+        before = "supertool" in servers
+        servers.update(block["mcpServers"])
+        data["mcpServers"] = servers
+
     parent = os.path.dirname(path)
     if parent and not os.path.isdir(parent):
         os.makedirs(parent, exist_ok=True)
@@ -209,11 +281,9 @@ def main():
             print("FAILED: %s" % result.get("error"))
 
     if not args.write:
-        print("\n== paste-in snippets ==")
-        print("\n# Codex (%s)" % SNIPPETS["codex"])
+        print("\n== paste-in snippet ==")
+        print("# Codex (%s) - OpenCode is JSON, --write handles it" % SNIPPETS["codex"])
         print(toml_snippet(block))
-        print('\n// OpenCode (%s) - add under the root object' % SNIPPETS["opencode"])
-        print(json.dumps(block, indent=2))
         print("\nrun with --write to register automatically")
         return 0
 
@@ -223,12 +293,14 @@ def main():
     print("\n== register ==")
     for host in wanted:
         label, path = JSON_HOSTS[host]
-        if not os.path.isfile(path) and host not in ("cursor", "vscode"):
+        if not os.path.isfile(path) and host not in ("cursor", "vscode", "opencode"):
             print("  %-16s absent  %s" % (host, path))
             continue
-        status = merge(path, block)
+        shape = "opencode" if host == "opencode" else "mcpServers"
+        status = merge(path, block, shape=shape)
         print("  %-16s %-8s %s" % (host, status, path))
-    print("\nrestart the host - it re-reads its MCP config on start")
+    print("\nOpenCode and most hosts reload their config on save; restart the")
+    print("others, then check the server shows up in the host's MCP list.")
     return 0
 
 

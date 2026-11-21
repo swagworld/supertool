@@ -108,8 +108,15 @@ python scripts\mcp_wire.py --write         # registers it in every JSON host it 
 
 `--write` touches only the `mcpServers.supertool` key, takes a
 `.supertool-backup` copy first, and skips any file it cannot parse instead of
-rewriting it. Codex (TOML) and OpenCode (JSONC) get a ready-to-paste snippet -
-guessing at a commented config is how a working editor gets broken.
+rewriting it. Codex (TOML) gets a ready-to-paste snippet - guessing at a
+commented config is how a working editor gets broken.
+
+OpenCode is handled properly rather than by snippet: V2 keeps servers under
+`mcp.servers` (not `mcp.<name>`), a local server is one `command` array with
+`environment` instead of `command`/`args`/`env`, and the file is `.jsonc`. The
+writer strips `//`, `/* */` and trailing commas before parsing, so a commented
+`opencode.jsonc` keeps its comments in the parts it does not touch and still
+gets a correct entry. OpenCode reloads config on save, so no restart.
 
 By hand, the block is:
 
