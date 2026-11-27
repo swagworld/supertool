@@ -213,6 +213,7 @@ USAGE = {
     "hex_rebuild": 'run("hex_rebuild", args="<src> -o <out> --verify")',
     "hex_receiver": 'run("hex_receiver", path, "--apply")',
     "hex_runtime_names": 'run("hex_runtime_names", args="<file> --out <dir>")',
+    "pyd_introspect": 'run("pyd_introspect", args="<pyd-or-dir> [--path DIR] [--json] [--out FILE]")',
     "hex_skeleton": 'run("hex_skeleton", args="<module> -o <out>")',
     "hex_submap": 'run("hex_submap", args="<tree> --map <map> --out <dir>")',
     "ida_decompile_all": 'run("ida_decompile_all", path) - drives IDA batch decompile',
