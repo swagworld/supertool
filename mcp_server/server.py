@@ -67,6 +67,7 @@ from mcp.server.fastmcp import FastMCP   # noqa: E402  (after the stderr setup)
 sys.path.insert(0, HERE)
 from catalog import discover, run_analyzer   # noqa: E402
 from catalog import EXCLUDE as _EXCLUDED     # noqa: E402
+from craft_bridge import build_investigation, evidence_from_triage, evidence_from_route  # noqa: E402
 from rea_bridge import BRIDGE as REA, ReaError, text_of, COLD_START_TIMEOUT   # noqa: E402
 from ida_bridge import BRIDGE as IDA, IdaError, text_of as ida_text, idat_path  # noqa: E402
 
@@ -93,6 +94,11 @@ takes minutes. `rea_health` says whether that half is up.
 The tools are read-only: they analyse, they never execute or modify the
 sample. Everything runs offline except the hash lookups and the install-time
 component fetch.
+
+`investigate` is the Craft Anything bridge: it runs the full first-pass
+pipeline and returns evidence records, hypotheses and findings shaped for
+Craft Anything's investigation model. Feed the output into CA's
+core_brief_write, core_finding_record and core_hypothesis_record.
 """ % {"author": AUTHOR, "discord": DISCORD}
 
 mcp = FastMCP("supertool", instructions=INSTRUCTIONS)
@@ -937,6 +943,97 @@ def report_status(job_id: str) -> dict[str, Any]:
     if not job:
         return {"ok": False, "error": "unknown job id %r" % job_id}
     return {"ok": job.get("state") == "done", "job": job}
+
+
+# --------------------------------------------------------------------------
+# Craft Anything bridge — supertool analysis as CA investigation material
+# --------------------------------------------------------------------------
+
+@mcp.tool()
+def investigate(path: str, deep: bool = False) -> dict[str, Any]:
+    """Full first-pass investigation of a file, structured for Craft Anything.
+
+    Runs triage + route + analyze + strings + packers in sequence and returns
+    the results shaped as a Craft Anything investigation package: a brief,
+    evidence records, auto-generated hypotheses, confirmed findings, and
+    suggested next steps.
+
+    The agent feeds these into Craft Anything's core_brief_write,
+    core_finding_record, and core_hypothesis_record to build a tracked
+    investigation with evidence chains.
+
+    deep=true adds the string decryption pass and the unpack dry-run.
+    """
+    path = resolve(path)
+    if not os.path.isfile(path):
+        return missing(path)
+
+    results = {}
+
+    # 1. triage
+    rc, data, err = run_json([PYTHON, hexp_path("retriage.py"), path, "--json"])
+    if data is not None:
+        results["triage"] = {"ok": rc == 0, "path": path,
+                             "summary": "%s  %s bytes  entropy %s" % (
+                                 data.get("name", os.path.basename(path)),
+                                 data.get("size", "?"), data.get("entropy", "?")),
+                             "triage": data}
+
+    # 2. route
+    rc, data, err = run_json([PYTHON, hexp_path("hex_route.py"), path, "--dry", "--json"])
+    if data is not None:
+        cls = data.get("classification", {})
+        results["route"] = {"ok": True, "path": path,
+                            "summary": "%s / %s -> %s" % (
+                                cls.get("fmt") or cls.get("kind"),
+                                cls.get("packer") or "no packer",
+                                data.get("backend")),
+                            "classification": cls,
+                            "backend": data.get("backend"),
+                            "command": data.get("argv"),
+                            "enrichment": data.get("enrichment", [])}
+
+    # 3. analyze (auto-detect kind)
+    kind = "pe"
+    cls = (results.get("route") or {}).get("classification", {})
+    if cls.get("has_clr"):
+        kind = "dotnet"
+    scripts = {
+        "pe":     [PYTHON, tool_path("pe_analyze", "pe_analyze.py"), path, "--json"],
+        "dotnet": [PYTHON, tool_path("dotnet_analyze", "dotnet_analyze.py"), path, "--json"],
+    }
+    rc, data, err = run_json(scripts.get(kind, scripts["pe"]))
+    results["analyze"] = {"ok": rc == 0, "path": path, "kind": kind,
+                          "analysis": data or tail(err or "")}
+
+    # 4. strings
+    rc, out, err = run_cmd([PYTHON, hexp_path("ext_floss.py"), path], timeout=180)
+    text = out or err or ""
+    too_big = "cannot deobfuscate strings from files larger than" in text
+    str_result = {"ok": rc == 0 and not too_big, "path": path}
+    if too_big or rc != 0:
+        found, why = _quick_strings(path)
+        str_result["count"] = len(found)
+        str_result["strings"] = found[:600]
+    else:
+        str_result["floss"] = tail(text, 120, 12000)
+    if deep:
+        rc2, out2, err2 = run_cmd([PYTHON, tool_path("string_decrypt", "string_decrypt.py"),
+                                   path], timeout=180)
+        str_result["decrypt"] = tail(out2 or err2, 80, 8000)
+    results["strings"] = str_result
+
+    # 5. packers
+    rc, out, err = run_cmd([PYTHON, hexp_path("rethemida.py"), path])
+    pack_result = {"ok": rc in (0, 1), "path": path,
+                   "themida_report": tail(out or err, 60)}
+    if deep:
+        rc2, out2, err2 = run_cmd([PYTHON, tool_path("auto_unpack", "auto_unpack.py"),
+                                   path, "--dry-run"], timeout=180)
+        pack_result["unpack_dry_run"] = tail(out2 or err2, 40)
+    results["packers"] = pack_result
+
+    return build_investigation(path, results)
 
 
 # --------------------------------------------------------------------------
