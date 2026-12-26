@@ -393,7 +393,7 @@ def verify(zip_path, outdir):
     with zipfile.ZipFile(zip_path) as zf:
         zf.extractall(target)
     root = os.path.join(target, "supertool")
-    py = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+    py = os.environ.get("SUPERTOOL_PYTHON", "")
     print("verify  : extracted to %s" % root)
     checks = [
         ("skill frontmatter", [py, "-c",

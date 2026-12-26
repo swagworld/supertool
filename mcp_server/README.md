@@ -146,10 +146,10 @@ By hand, the block is:
 {
   "mcpServers": {
     "supertool": {
-      "command": "C:\\Users\\Example\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
-      "args": ["C:\\Users\\Example\\OneDrive\\Desktop\\supertool\\mcp_server\\server.py"],
+      "command": "python",
+      "args": ["<path-to-supertool>/mcp_server/server.py"],
       "env": {
-        "SUPERTOOL_REA_NODE": "C:\\Users\\Example\\OneDrive\\Desktop\\supertool\\runtime\\node\\node.exe",
+        "SUPERTOOL_REA_NODE": "<path-to-supertool>/runtime/node/node.exe",
         "SUPERTOOL_REA_SCOPE": "cracking"
       }
     }

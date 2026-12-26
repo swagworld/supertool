@@ -12,7 +12,7 @@
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
-$PY = "C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+$PY = "python"
 if (-not (Test-Path $PY)) {
     $cmd = Get-Command python -ErrorAction SilentlyContinue
     if ($cmd) { $PY = $cmd.Source } else {

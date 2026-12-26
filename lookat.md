@@ -414,7 +414,7 @@ These field names appear throughout any ConfuserEx-obfuscated codebase derived f
 
 The fully deobfuscated FX Axis source lives at:
 ```
-C:\Users\Example\OneDrive\Desktop\FX FPS SOURCE\fxsource\fx-axis-deob\
+<desktop>/FX FPS SOURCE\fxsource\fx-axis-deob\
 ```
 - 310 per-type .cs files, 136,261 lines, 0 syntax errors
 - 9,476 of 12,632 method bodies decrypted
@@ -423,7 +423,7 @@ C:\Users\Example\OneDrive\Desktop\FX FPS SOURCE\fxsource\fx-axis-deob\
 
 Olivia's rebrand with additions:
 ```
-C:\Users\Example\OneDrive\Desktop\OutputLabs-Rebrand\src\FXFPS\
+<desktop>/OutputLabs-Rebrand\src\FXFPS\
 ```
 - 351 .cs files (all 311 originals + 40 new files)
 - 39 of 292 shared files modified

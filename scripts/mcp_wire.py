@@ -32,7 +32,7 @@ SERVER = os.path.join(ROOT, "mcp_server", "server.py")
 CONFIG_OUT = os.path.join(ROOT, "mcp_server", "mcp.json")
 
 PY_CANDIDATES = (
-    r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe",
+    os.environ.get("SUPERTOOL_PYTHON", ""),
     r"C:\Python311\python.exe",
 )
 

@@ -1,4 +1,4 @@
 @echo off
 set PYTHONIOENCODING=utf-8
 :: patch_builder launcher — Built by Olivia — https://discord.gg/ojailbreaks
-"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe" "%~dp0patch_builder.py" %*
+python "%~dp0patch_builder.py" %*

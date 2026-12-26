@@ -24,7 +24,7 @@ SUPERTOOL_ROOT = os.environ.get(
 GHIDRA_DIR = os.environ.get("GHIDRA_DIR", "")
 PYTHON = os.environ.get(
     "SUPERTOOL_PYTHON",
-    r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+    os.environ.get("SUPERTOOL_PYTHON", "")
 )
 EXPORTS_DIR = os.path.join(SUPERTOOL_ROOT, "exports")
 

@@ -47,7 +47,7 @@ def _find_supertool():
     global SUPERTOOL_ROOT, PYTHON_PATH
     candidates = [
         os.environ.get("SUPERTOOL_ROOT", ""),
-        r"C:\Users\Example\OneDrive\Desktop\supertool",
+        os.environ.get("SUPERTOOL_ROOT", os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."),
     ]
     for c in candidates:
@@ -57,7 +57,7 @@ def _find_supertool():
 
     py_candidates = [
         os.environ.get("SUPERTOOL_PYTHON", ""),
-        r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe",
+        os.environ.get("SUPERTOOL_PYTHON", ""),
         "python3",
         "python",
     ]

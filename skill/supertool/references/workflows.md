@@ -8,7 +8,7 @@ skill root; `<root>` is the supertool directory.
 ## 1. Triage an unknown binary
 
 ```powershell
-$PY = "C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+$PY = "python"
 
 # 1. what is it and what do I do with it
 & $PY "<root>\_hexp_inspect\tools\hex_route.py" sample.exe --dry --json

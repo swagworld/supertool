@@ -87,7 +87,7 @@ Run the doctor first — it names the broken thing:
 | a tool is "missing" | its folder holds a `GET.txt`: the binary is not installed. `fetch_third_party.py` pulls it from the official release |
 | `no deeper backend fits` on a .pyc | the .pyc magic table is stale for your Python. `doctor` names it; the fix is one table entry |
 | the MCP server times out on every tool | the server handed its protocol stdin to a child. Children must be spawned with `stdin=DEVNULL` |
-| `python` is not found | use the pinned interpreter: `C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe` |
+| `python` is not found | use the pinned interpreter: `python` |
 
 ## The map
 

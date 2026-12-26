@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)                 # supertool/
 HEXP = os.path.join(ROOT, "_hexp_inspect", "tools")
 TOOLS = os.path.join(ROOT, "tools")
-PY_PINNED = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+PY_PINNED = os.environ.get("SUPERTOOL_PYTHON", "")
 NEWEST_KNOWN_CPYTHON = (3, 15)
 
 # vendored binary trees - their python helpers are not ours to check

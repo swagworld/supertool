@@ -41,7 +41,7 @@ TOOLS = os.path.join(ROOT, "tools")
 NATIVE_PE = os.path.join(TOOLS, "x64dbg", "bin", "x64", "UD_64.exe")
 SYS_DRIVER = os.path.join(TOOLS, "VMProtect", "Lib", "Windows", "VMProtectDDK64.sys")
 CSC = r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-PY_PINNED = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+PY_PINNED = os.environ.get("SUPERTOOL_PYTHON", "")
 
 # The children run on the pinned 3.11 by default.  Python 3.15 turns UTF-8
 # mode on by default (PEP 686) and hides the cp1252 crash that the 3.11 the

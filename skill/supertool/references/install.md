@@ -50,7 +50,7 @@ By hand:
 {
   "mcpServers": {
     "supertool": {
-      "command": "C:\\Users\\Example\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+      "command": "python",
       "args": ["C:\\path\\to\\supertool\\mcp_server\\server.py"],
       "env": {
         "SUPERTOOL_REA_NODE": "C:\\path\\to\\supertool\\runtime\\node\\node.exe",
@@ -102,7 +102,7 @@ signature, pyc, evidence bundles — works with no provider installed.
 Nothing to install. Every analyser is a script:
 
 ```powershell
-$PY = "C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+$PY = "python"
 & $PY "<root>\_hexp_inspect\tools\hex_route.py" sample.exe --dry --json
 ```
 

@@ -26,7 +26,7 @@ SUPERTOOL_ROOT = os.environ.get(
 )
 PYTHON = os.environ.get(
     "SUPERTOOL_PYTHON",
-    r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+    os.environ.get("SUPERTOOL_PYTHON", "")
 )
 
 PACKER_STRATEGIES = {

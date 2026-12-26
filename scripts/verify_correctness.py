@@ -39,7 +39,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 TOOLS = os.path.join(ROOT, "tools")
-PY_PINNED = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+PY_PINNED = os.environ.get("SUPERTOOL_PYTHON", "")
 PYTHON = PY_PINNED if os.path.isfile(PY_PINNED) else sys.executable
 
 # ---- the values the PE fixture is built around ---------------------------

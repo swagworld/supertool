@@ -199,7 +199,7 @@ def main():
     p2.set_defaults(func=cmd_decrypt)
 
     p3 = sub.add_parser("capture", help="how to catch the key at runtime")
-    p3.add_argument("--dll", default=r"C:\Users\Example\AppData\Local\Programs\IRONICS\plugins\IRONICS-SessionGuard.dll")
+    p3.add_argument("--dll", default="IRONICS-SessionGuard.dll")
     p3.set_defaults(func=cmd_capture)
 
     args = ap.parse_args()

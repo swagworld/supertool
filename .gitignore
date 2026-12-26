@@ -80,6 +80,13 @@ licence.txt
 *.7z
 *.rar
 
+# ---- runtime dumps and caches (never push process memory) ----------------
+hollows_hunter.dumps/
+.ndl_cache/
+
+# ---- private working notes (target-specific crack methods) ---------------
+prompts/
+
 # ---- machine-specific --------------------------------------------------
 *.bak
 *.supertool-backup

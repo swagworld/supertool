@@ -33,7 +33,7 @@ SUPERTOOL_ROOT = os.environ.get(
 EXPORTS_DIR = os.path.join(SUPERTOOL_ROOT, "exports")
 PYTHON_PATH = os.environ.get(
     "SUPERTOOL_PYTHON",
-    r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+    os.environ.get("SUPERTOOL_PYTHON", "")
 )
 
 

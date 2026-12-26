@@ -15,7 +15,7 @@
 
 set -e
 
-PY="C:/Users/Example/AppData/Local/Programs/Python/Python311/python.exe"
+PY="${SUPERTOOL_PYTHON:-}"
 if [ ! -f "$PY" ]; then
     PY="$(command -v python || command -v python3 || true)"
 fi

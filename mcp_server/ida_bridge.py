@@ -58,7 +58,7 @@ class IdaError(RuntimeError):
 
 
 def python_exe():
-    pinned = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+    pinned = os.environ.get("SUPERTOOL_PYTHON", "")
     return pinned if os.path.isfile(pinned) else sys.executable
 
 

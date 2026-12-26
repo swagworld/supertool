@@ -1,3 +1,3 @@
 @echo off
 :: IDA Import launcher — Built by Olivia — https://discord.gg/ojailbreaks
-"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe" "%~dp0ida_import.py" %*
+python "%~dp0ida_import.py" %*

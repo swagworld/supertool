@@ -2,7 +2,7 @@
 
 Built by Olivia — https://discord.gg/ojailbreaks
 
-> Hand this file to any AI agent. It describes every tool in supertool, where to find it, how to run it, and when to reach for each one. The toolkit lives at `C:\Users\Example\OneDrive\Desktop\supertool\`.
+> Hand this file to any AI agent. It describes every tool in supertool, where to find it, how to run it, and when to reach for each one. The toolkit lives at `<supertool-root>/`.
 
 ---
 
@@ -128,12 +128,12 @@ skill/supertool/                # the Agent Skill: SKILL.md + references/
 Bare `python` on this machine hits the Windows Store stub. Always use:
 
 ```bash
-"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+"python"
 ```
 
 Or set an alias:
 ```bash
-set PY="C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+set PY="python"
 ```
 
 ---
@@ -684,7 +684,7 @@ Binary in IDA → Ctrl+Alt+C (capa) + Ctrl+Alt+D (DIE) + Ctrl+Alt+F (FLOSS)
 ```
 
 **Environment:**
-- `SUPERTOOL_ROOT` — set by install.cmd, or defaults to `C:\Users\Example\OneDrive\Desktop\supertool`
+- `SUPERTOOL_ROOT` — set by install.cmd, or defaults to `<desktop>/supertool`
 - `SUPERTOOL_PYTHON` — override Python path (defaults to Python 3.11)
 - Exports land in `supertool\exports\` as JSON + C files
 
@@ -1660,7 +1660,7 @@ classifies a `.pyc` the running interpreter wrote.
 
 ## MACHINE NOTES
 
-- **Python:** `C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe` (3.11.0). Bare `python` is the Windows Store stub.
+- **Python:** `python` (3.11.0). Bare `python` is the Windows Store stub.
 - **Ollama:** has `gpt-oss:20b`, runs 100% CPU (no CUDA). Slow — use `--fast` flag, or prefer the `claude` backend.
 - **Claude backend:** cannot auth from inside Claude Code sessions (nested `claude -p` returns 401 with exit 0). Run reai.py from a normal terminal.
 - **All tools are read-only by default.** Nothing here writes to, executes, or unpacks the file it is analysing (except x64dbg which runs the target, and HEXPYRION's `--trigger` mode which runs under gdb).

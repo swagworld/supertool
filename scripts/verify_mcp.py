@@ -33,7 +33,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SERVER = os.path.join(ROOT, "mcp_server", "server.py")
-PY_PINNED = r"C:\Users\Example\AppData\Local\Programs\Python\Python311\python.exe"
+PY_PINNED = os.environ.get("SUPERTOOL_PYTHON", "")
 PYTHON = PY_PINNED if os.path.isfile(PY_PINNED) else sys.executable
 
 EXPECTED_TOOLS = 19
